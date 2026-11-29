@@ -116,8 +116,13 @@ export function restoreSession(): Promise<AuthUser | null> {
       const data = parseJson(await response.text())
       if (!data || typeof data !== 'object') return null
       const user = data as Partial<AuthUser>
-      if (typeof user.id !== 'string' || typeof user.email !== 'string' ||
-          !Array.isArray(user.roles) || typeof user.status !== 'string') return null
+      if (
+        typeof user.id !== 'string' ||
+        typeof user.email !== 'string' ||
+        !Array.isArray(user.roles) ||
+        typeof user.status !== 'string'
+      )
+        return null
       return { id: user.id, email: user.email, roles: user.roles, status: user.status } as AuthUser
     })
     .catch(() => null)
@@ -149,7 +154,12 @@ export function restoreSession(): Promise<AuthUser | null> {
  * @returns The parsed response body, or `undefined` when the response is not JSON.
  * @throws {@link ApiError} when the response status is not in the 2xx range.
  */
-async function request<T>(method: HttpMethod, path: string, options: RequestOptions = {}, retried = false): Promise<T> {
+async function request<T>(
+  method: HttpMethod,
+  path: string,
+  options: RequestOptions = {},
+  retried = false,
+): Promise<T> {
   const { body, headers, signal, skipUnauthorizedHandler } = options
   const generationAtStart = refreshGeneration
 
@@ -159,10 +169,10 @@ async function request<T>(method: HttpMethod, path: string, options: RequestOpti
     credentials: 'include',
     headers: {
       Accept: 'application/json',
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(body !== undefined && !(body instanceof FormData) && { 'Content-Type': 'application/json' }),
       ...headers,
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
 
   // Errors arrive as `application/problem+json`.
@@ -179,7 +189,11 @@ async function request<T>(method: HttpMethod, path: string, options: RequestOpti
         onUnauthorized?.()
       }
     }
-    throw new ApiError(response.status, problemDetailMessage(data, `${method} ${path} → ${response.status}`), data)
+    throw new ApiError(
+      response.status,
+      problemDetailMessage(data, `${method} ${path} → ${response.status}`),
+      data,
+    )
   }
 
   return data as T
@@ -210,7 +224,12 @@ export const apiClient = {
    * @returns The parsed response body.
    * @throws {@link ApiError} when the response status is not in the 2xx range.
    */
-  post: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('POST', path, { ...options, body }),
+  post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
+    request<T>('POST', path, { ...options, body }),
+
+  /** Sends multipart data with browser-managed content type and the normal cookie/refresh flow. */
+  postForm: <T>(path: string, body: FormData, options?: Omit<RequestOptions, 'body' | 'headers'>) =>
+    request<T>('POST', path, { ...options, body }),
 
   /**
    * Sends a `PUT` request.
@@ -222,7 +241,8 @@ export const apiClient = {
    * @returns The parsed response body.
    * @throws {@link ApiError} when the response status is not in the 2xx range.
    */
-  put: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('PUT', path, { ...options, body }),
+  put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
+    request<T>('PUT', path, { ...options, body }),
 
   /**
    * Sends a `PATCH` request.

@@ -1,50 +1,42 @@
 # MEMORY.md - FormAI Web App
 
-Inter-session project memory. Keep this file concise (about 50 lines); remove stale details.
+Inter-session project memory. Keep this file concise (about 50 lines); never store credentials.
 
-## Current status (2026-10-04)
-- `feature/assign-client-combobox`: clients are picked from a searchable multi-select `ui/Combobox` and the assignment needs one training day per routine session (the API answers 422 otherwise).
-- The trainer web MVP (TP) is integrated with `formai-api` and ready for its first web release, `v0.1.0`.
-- Flows W1–W5 (access, clients, tracking, exercises, routines) ran in a browser against a local `formai-api` on 2026-10-02. Accounts `qa.trainer.*` and `qa.client.*` remain in the local database.
-- Frontend audit: 0 errors. W6 recognition report and W7 machine catalog, including the Administrator role, belong to TB2.
+## Current status (2026-11-28)
+- Branch `feature/machine-catalog-and-recognition`; local only, no commit/push/deployment. Only this repo was changed; no backup copies.
+- Previous catalog, assignments and supervision remain covered. TF web now adds administrator shell, machine catalog/registration/review/publication/retirement, recognition settings/versions/accuracy, trainer usage and owned-exercise linking.
+- Read Phase B (web only), DESIGN_BRIEF and all 13 exported web PNGs in `formai/validation/2026-11-01-tf-recognition/figma`.
+- Scope reduction WEB implemented against the full `validation/2026-11-03-scope-reduction/CONTRACT.md`, independently of the in-progress backend. Routine templates contain sets/reps/rest only; assignment loads belong to client + session + exercise.
+- 2026-11-28: assignment is the page wizard `/routines/:id/assign` (AssignRoutinePage: Clientes, Calendario, Cargas, Revisar) with the `Stepper` primitive. AssignRoutineModal and its client x exercise grid were removed. Entry from routine detail and from the client header "Asignar rutina" (ChooseRoutineModal, then `?clientId=` preselects).
+- Cargas step edits one client at a time through the shared `LoadsEditor` (also used by EditLoadsModal); prefill comes from the latest assignment loads (`getLatestLoads`, `useClientLoadDefaults`, `loadsToDrafts`), plus "Aplicar a todos" and "Copiar ... desde". API contract unchanged. 396 tests in 64 files, typecheck, oxlint and build pass; no tokens or dependencies changed.
+- Published admin machines offer global-exercise linking through the existing exercise service; global names are displayed in the catalog and refreshed after linking/retirement. Three muscle groups come from /muscle-groups; legacy exercise groups remain readable.
+- Exact-resource integration tests cover upload → draft → supervised review → publication, 503 manual recovery and draft discard. HTTP is simulated; phase C owns real backend E2E.
+- Live-API browser check (2026-11-28, Playwright) against the local API: the wizard was verified with 2 clients with different loads, apply-to-all, prefill from the latest assignment, entry from the client header and edit loads; 375 px without horizontal overflow.
+- Stepper check icon uses text-content-on-primary; the prefill callout uses the history icon. CI workflow added (`.github/workflows/ci.yml`, Node 22: npm ci, lint, test, build).
+- Live-API E2E display fixes: review badge is compact inside the warning header; numbers use decimal commas and correct count nouns; desktop sidebar is sticky h-screen inside a full-page painted column. Mobile drawer behavior is preserved.
+- Resource shapes now match the authoritative Exact JSON resources appended to DESIGN_BRIEF: referencePhotoUrls; animationUrl/animationSeconds/reviewed/reviewedAt nested in usageGuide; string-only draft steps; nullable lifecycle fields; recognizable-machine stability.
 
-## Decisions (and why)
-- React 19.3.0 and Tailwind 4.3.3 are pinned exactly as required by the owner.
-- `VITE_API_URL` includes `/api/v1`; service and refresh paths begin at the resource. `.env.production` targets `https://formai-api.quedena.studio/api/v1`; Vite embeds it at build time. Never put secrets in `VITE_*` values.
-- The UI follows App → Pages → Components and Pages → Hooks → Services → API; `useAsyncData` / `useAsyncAction` centralize data state and errors.
-- Services translate backend errors into Spanish `ServiceError` messages; raw English backend details are not shown to users.
-- One service file per resource and a single `ServiceError` replaced the old mock adapter layers, which no longer run.
-- Route guards and the route tree live in `src/navigation`; pages and hooks use `ROUTES`.
-- The HTTP client refreshes on an initial `401` or `403` because the API returns `403` without a session. It shares one refresh request across restoration and protected calls; a retried `403` remains forbidden, while a retried `401` clears the user.
-- Failed refresh blocks reuse of that cookie until a successful sign-in; refresh rotates its cookie and reusing an old token revokes account sessions.
-- Clients are registered by name only because the client chooses an email and the backend creates the account during mobile activation. An invited client's email can be null, and a new code can be issued before activation.
-- Training days are mandatory when assigning a routine: omitting them means every day in the API and breaks adherence calculations.
-- Replacement is detected by the `routineId` of the client's current assignment; assigning a closed routine can reopen it. Failed assignments refetch because writes are not atomic.
-- The password rule retains letters and numbers from US-001 although the API only checks 8–128 characters.
-- `Dialog` keeps its shared mobile API, so its confirm button has no icon or spinner.
-- Arbitrary CSS values live only in `components/ui` and `components/layout`; the static weight-400 Material Symbols font avoids the much larger variable font.
+## Decisions
+- Pages → Hooks → Services → apiClient; components receive props, use tokens and carry no network/context dependencies. Exported APIs use English TSDoc; UI copy is Spanish.
+- ADMINISTRATOR takes precedence over TRAINER; role guards redirect direct links to the proper shell. Trainer reports never request administrator accuracy.
+- apiClient.postForm sends FormData with no explicit Content-Type, preserving cookies, shared refresh and one retry with the same body.
+- Catalog loads PUBLISHED, IN_REVIEW and RETIRED explicitly; no invented ALL filter. Trainer linking uses recognizable-machines on owned exercises; administrator linking selects GLOBAL exercises; retired links show unavailable when the published list cannot resolve them.
+- AI generation during registration first creates the machine, then uses its ID for guide-drafts; 503 opens review with a friendly callout and manual editing. A saved ID prevents duplicate registration on retry.
+- Draft text becomes editable steps with requiresSupervision=false; the admin explicitly marks supervision. Registration permits empty guide arrays for draft generation; publication validates 1–4 nonblank steps, at most 2 mistakes and saves reviewed content before publishing. Failed saves preserve edits and prevent publication.
+- Usage intervals are inclusive local dates (7/28/84 days); active-client caption counts the full existing active portfolio through pagination, not scan-participant counts.
+- Number display uses Intl.NumberFormat(es-PE) with explicit comma decimals and spaced thousands (ICU defaults can use a decimal point); fixed-precision legacy rounding stays unchanged. Count labels use formatCount.
+- Confidence accepts a complete decimal comma/dot value in [0,1]. Version registration uses measured percentages and the entered training timestamp; activation eligibility stays server-authoritative.
+- Media previews revoke object URLs on replacement/unmount; measured duration rounds up to integer seconds after validation (positive, at most 30 seconds). Services resolve /media paths on the API origin, not the SPA origin; writes pick only contract fields.
+- VITE_API_URL overrides services/config.ts; development defaults to localhost:8080/api/v1. VITE_* values are public; no secrets or tracked .env files.
 
-## Adaptations to the backend (differ from the mockup on purpose)
-- Prescribed repetitions are one integer, not a range; `PrescribedExerciseResource.reps` is an `int`.
-- “Sesiones por semana” controls the count of session cards; the editor also has session names and add/remove exercise controls.
-- Version history lists the sessions and exercises in each version because the API stores no change summary.
-- A workout row shows its finish time, not duration; the detail badge omits the routine name because the session resource does not provide it.
-- The expired reset-link screen asks for the email again because the link carries only a token; the prototype's “Abrir enlace del correo” button was navigation only.
-- `iam` does not return the trainer's name: after plain sign-in the UI falls back to the email prefix. Immediately after sign-up it has the supplied full name; the trainer's own versions show that name when available.
-- The web shows “Aún sin correo” before mobile activation. Client rename maps 400 to a Spanish validation error and 403/404 to client not found.
-- Exercise deletion is offered when the computed routine count is zero; the backend's 409 remains authoritative and advises archiving.
+## Existing pitfalls
+- Tokens must remain byte-identical to mobile; do not edit them in only this repo. React 19.3.0 and Tailwind 4.3.3 stay pinned.
+- Catalog origin/routineCount and standard muscle groups come from the backend. Global exercises remain read-only; zero routineCount never guarantees deletion (409 is authoritative).
+- Assignment notes max 500 characters. `loads` replaces `adjustments`; each item requires nonnegative targetLoadKg. Zero is explicit; an omitted pair is free load. Rest belongs only to the routine. LoadsEditor accepts decimal comma; field labels are `<session> · <exercise> (kg)` and restore buttons `Restaurar carga libre de <exercise>`. Failed routine reads preserve loads and expose retry.
+- Clients register with name only; mobile activation is required. Assignment training days match routine sessions; prescriptions use integer repetitions.
+- Never reuse browser storage after refresh rotation: stale refresh cookies revoke sessions. Use fresh sign-in contexts for E2E.
+- Backend ProblemDetail text is English and never shown; services map it to Spanish. Retried 403 keeps a valid session; failed refresh blocks cookie reuse until sign-in.
+- No single-workout trainer endpoint: read client workout-sessions. Trainer name is absent at sign-in; email prefix is the fallback. Real recovery-mail E2E requires a configured sender.
 
-## Known limits and pitfalls
-- `client-overviews` keeps showing the routine of a deactivated client (backend); the clients table uses that overview value.
-- The password reset link flow needs SMTP configured in `formai-api` for an end-to-end test.
-- An active client signing in on the web reaches the app gate; a disabled client gets invalid credentials before the gate.
-- The backend sends errors as `application/problem+json`; an `application/json`-only check drops their details.
-- There is no trainer endpoint for one workout session; read it from `GET /clients/{id}/workout-sessions`, which includes the exercises.
-- A message in `location.state` can arrive after the first render; `useToast` reads it during render.
-- Register new design tokens in `src/utils/cn.ts`. `tokens.css` must stay byte-identical to the mobile repo; do not edit it in only one repo.
-- Exercise usage comes from routine list requests and can be unavailable; a displayed zero is not proof that deletion will succeed.
-
-## Next steps
-- Deploy the TP web app to its hosting service and bind `formai.quedena.studio`; the backend already accepts that CORS origin.
-- TB2: build W6 and W7 when `formai-api` exposes the recognition report and machine catalog.
-- Backend follow-ups: return trainer name on sign-in, correct `client-overviews` after deactivation, and expose routine clients and exercise usage counts directly.
+## Next verification
+- Recheck the four reported visual/count cases in the live browser at 1280 and 375 px; local regression coverage includes badge containment, sticky-column structure, preserved mobile navigation, decimal percentages, and 0/1/2 counts.

@@ -57,8 +57,22 @@ describe('useLogin', () => {
 
     await act(() => result.current.submit())
 
-    expect(result.current.errors).toEqual({ email: 'Ingresa tu correo electrónico', password: 'Ingresa tu contraseña' })
+    expect(result.current.errors).toEqual({
+      email: 'Ingresa tu correo electrónico',
+      password: 'Ingresa tu contraseña',
+    })
     expect(auth.login).not.toHaveBeenCalled()
+  })
+
+  it('sends an administrator with trainer role to the admin catalog', async () => {
+    vi.mocked(auth.login).mockResolvedValue({ ...user, roles: ['TRAINER', 'ADMINISTRATOR'] })
+    const { result } = renderHook(() => useLogin(), { wrapper: withSession() })
+    act(() => {
+      result.current.update('email', 'admin@example.test')
+      result.current.update('password', 'example2026')
+    })
+    await act(() => result.current.submit())
+    expect(lastLocation.pathname).toBe('/machines')
   })
 
   it('signs in with the trimmed email and goes to the clients page', async () => {
@@ -107,9 +121,14 @@ describe('useLogin', () => {
   })
 
   it('shows the unlock time from the sign-in problem body', async () => {
-    vi.mocked(auth.login).mockRejectedValue(new ApiError(429, 'Locked', { lockedUntil: '2026-10-02T18:30:00Z' }))
+    vi.mocked(auth.login).mockRejectedValue(
+      new ApiError(429, 'Locked', { lockedUntil: '2026-10-02T18:30:00Z' }),
+    )
     const { result } = renderHook(() => useLogin(), { wrapper: withSession() })
-    act(() => { result.current.update('email', 'carla@formai.app'); result.current.update('password', 'entrena2026') })
+    act(() => {
+      result.current.update('email', 'carla@formai.app')
+      result.current.update('password', 'entrena2026')
+    })
 
     await act(() => result.current.submit())
 
@@ -147,7 +166,9 @@ describe('useRegister', () => {
 
     await act(() => result.current.submit())
 
-    expect(result.current.errors.password).toBe('Debe tener entre 8 y 128 caracteres e incluir letras y números.')
+    expect(result.current.errors.password).toBe(
+      'Debe tener entre 8 y 128 caracteres e incluir letras y números.',
+    )
     expect(auth.register).not.toHaveBeenCalled()
   })
 
@@ -157,8 +178,15 @@ describe('useRegister', () => {
 
     await act(() => result.current.submit())
 
-    expect(auth.register).toHaveBeenCalledWith({ fullName: 'Carla Ríos', email: 'carla@formai.app', password: 'entrena2026' })
-    expect(lastLocation).toMatchObject({ pathname: '/clients', state: { toast: 'Cuenta creada. ¡Bienvenida a FormAI, Carla!' } })
+    expect(auth.register).toHaveBeenCalledWith({
+      fullName: 'Carla Ríos',
+      email: 'carla@formai.app',
+      password: 'entrena2026',
+    })
+    expect(lastLocation).toMatchObject({
+      pathname: '/clients',
+      state: { toast: 'Cuenta creada. ¡Bienvenida a FormAI, Carla!' },
+    })
   })
 
   it('shows that the email is not available', async () => {
@@ -268,11 +296,16 @@ describe('useResetPassword', () => {
   it('maps a blank reset field without claiming the link expired', async () => {
     vi.mocked(authService.resetPassword).mockRejectedValue(new ApiError(400, 'Validation failure'))
     const { result } = renderHook(() => useResetPassword('t1'), { wrapper: withSession('/password-reset') })
-    act(() => { result.current.update('password', 'entrena2027'); result.current.update('confirmPassword', 'entrena2027') })
+    act(() => {
+      result.current.update('password', 'entrena2027')
+      result.current.update('confirmPassword', 'entrena2027')
+    })
 
     await act(() => result.current.submit())
 
     expect(result.current.isLinkExpired).toBe(false)
-    expect(result.current.errors.confirmPassword).toBe('Completa los campos obligatorios e inténtalo de nuevo.')
+    expect(result.current.errors.confirmPassword).toBe(
+      'Completa los campos obligatorios e inténtalo de nuevo.',
+    )
   })
 })

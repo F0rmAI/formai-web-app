@@ -6,17 +6,35 @@
  */
 
 import { useState } from 'react'
-import { CreateExerciseModal, ExercisesTable } from '@/components/exercises'
+import { CreateExerciseModal, ExercisesTable, LinkMachineModal } from '@/components/exercises'
 import { FilterBar, FilterField, PageHeader, ToastViewport } from '@/components/layout'
-import { Button, Card, Dialog, EmptyState, LoadingState, SelectField, type SelectOption } from '@/components/ui'
+import {
+  Button,
+  Callout,
+  Card,
+  Dialog,
+  EmptyState,
+  LoadingState,
+  SelectField,
+  type SelectOption,
+} from '@/components/ui'
 import { useExercises } from '@/hooks/useExercises'
+import { useRecognizableMachines } from '@/hooks/useRecognizableMachines'
+import { useExerciseMachineLink } from '@/hooks/useExerciseMachineLink'
 import { useToast } from '@/hooks/useToast'
-import type { CreateExerciseInput, Exercise, ExerciseStatus } from '@/types/exercise'
+import type { CreateExerciseInput, Exercise, ExerciseOrigin, ExerciseStatus } from '@/types/exercise'
 
 /** Options of the status filter. */
 const statusOptions: SelectOption<ExerciseStatus>[] = [
   { value: 'ACTIVE', label: 'Activos' },
   { value: 'ARCHIVED', label: 'Archivados' },
+]
+
+/** Options of the origin filter; the empty value keeps both. */
+const originOptions: SelectOption<ExerciseOrigin | ''>[] = [
+  { value: '', label: 'Todos' },
+  { value: 'GLOBAL', label: 'Catálogo global' },
+  { value: 'OWN', label: 'Mis ejercicios' },
 ]
 
 /**
@@ -32,6 +50,12 @@ export function ExercisesPage() {
     exercises,
     status,
     setStatus,
+    filters,
+    setFilters,
+    muscleGroups,
+    isLoadingMuscleGroups,
+    muscleGroupsError,
+    retryMuscleGroups,
     isLoading,
     error,
     refetch,
@@ -45,6 +69,9 @@ export function ExercisesPage() {
     isRemoving,
     isChangingStatus,
   } = useExercises()
+  const machines = useRecognizableMachines()
+  const linking = useExerciseMachineLink()
+  const [exerciseToLink, setExerciseToLink] = useState<Exercise | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [exerciseToArchive, setExerciseToArchive] = useState<Exercise | null>(null)
   const [exerciseToRemove, setExerciseToRemove] = useState<Exercise | null>(null)
@@ -91,18 +118,58 @@ export function ExercisesPage() {
         subtitle={
           isArchivedView
             ? 'Ejercicios archivados: no aparecen al armar rutinas, pero conservan su historial.'
-            : 'Tu catálogo de ejercicios para armar rutinas.'
+            : 'El catálogo global de ejercicios y los tuyos, para armar rutinas.'
         }
         actions={<Button label="Nuevo ejercicio" icon="add" size="md" onClick={openCreate} />}
       />
 
       <div className="mt-2xl flex flex-col gap-2xl">
+        <Callout
+          icon="link"
+          title="Vincula cada ejercicio con su máquina"
+          description="Cuando tu cliente escanee esa máquina, verá su guía junto a la prescripción del ejercicio."
+        />
+        {machines.error && (
+          <EmptyState
+            title={machines.error}
+            action={{ label: 'Reintentar máquinas', onClick: machines.refetch }}
+          />
+        )}
         <FilterBar>
           <FilterField>
             <SelectField label="Estado" value={status} options={statusOptions} onChange={setStatus} />
           </FilterField>
+          <FilterField>
+            <SelectField
+              label="Origen"
+              value={filters.origin ?? ''}
+              options={originOptions}
+              onChange={(origin) => setFilters((current) => ({ ...current, origin: origin || undefined }))}
+            />
+          </FilterField>
+          <FilterField>
+            <SelectField
+              label="Grupo muscular"
+              value={filters.muscleGroup ?? ''}
+              options={[
+                { value: '', label: 'Todos' },
+                ...muscleGroups.map((group) => ({ value: group, label: group })),
+              ]}
+              onChange={(muscleGroup) =>
+                setFilters((current) => ({ ...current, muscleGroup: muscleGroup || undefined }))
+              }
+            />
+          </FilterField>
         </FilterBar>
 
+        {muscleGroupsError && (
+          <EmptyState
+            title={muscleGroupsError}
+            icon="error"
+            action={{ label: 'Reintentar grupos musculares', onClick: retryMuscleGroups }}
+          />
+        )}
+        {isLoadingMuscleGroups && <LoadingState label="Cargando grupos musculares…" />}
         {isLoading && exercises.length === 0 && <LoadingState label="Cargando ejercicios…" />}
 
         {error && (
@@ -119,6 +186,13 @@ export function ExercisesPage() {
         {!error && exercises.length > 0 && (
           <ExercisesTable
             exercises={exercises}
+            machines={machines.machines}
+            onLink={(exercise) => {
+              if (exercise.origin === 'OWN') {
+                linking.reset()
+                setExerciseToLink(exercise)
+              }
+            }}
             onArchive={setExerciseToArchive}
             onRemove={setExerciseToRemove}
             onRestore={(exercise) => {
@@ -137,8 +211,8 @@ export function ExercisesPage() {
               />
             ) : (
               <EmptyState
-                title="Aún no tienes ejercicios"
-                description="Crea tu primer ejercicio para usarlo al armar rutinas."
+                title="No hay ejercicios con estos filtros"
+                description="Cambia los filtros o crea un ejercicio propio que no esté en el catálogo global."
                 icon="exercise"
                 action={{ label: 'Nuevo ejercicio', icon: 'add', onClick: openCreate }}
               />
@@ -149,6 +223,7 @@ export function ExercisesPage() {
 
       {isCreateOpen && (
         <CreateExerciseModal
+          muscleGroups={muscleGroups}
           isSubmitting={isCreating}
           error={createError}
           onSubmit={(input) => void handleCreate(input)}
@@ -156,6 +231,27 @@ export function ExercisesPage() {
         />
       )}
 
+      {exerciseToLink && (
+        <LinkMachineModal
+          exercise={exerciseToLink}
+          machines={machines.machines}
+          isLoading={machines.isLoading}
+          loadError={machines.error}
+          onRetry={machines.refetch}
+          isSubmitting={linking.isRunning}
+          error={linking.error?.message ?? null}
+          onClose={() => setExerciseToLink(null)}
+          onSubmit={async (machineId) => {
+            if (linking.isRunning || exerciseToLink.origin !== 'OWN') return
+            const result = await linking.run(exerciseToLink.id, machineId)
+            if (result.ok) {
+              setExerciseToLink(null)
+              refetch()
+              showToast('Ejercicio vinculado · la guía aparecerá en las rutinas que lo usan')
+            } else machines.refetch()
+          }}
+        />
+      )}
       <Dialog
         open={Boolean(exerciseToArchive)}
         icon="inventory_2"

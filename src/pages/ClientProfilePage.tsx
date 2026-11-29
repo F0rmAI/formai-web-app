@@ -7,10 +7,16 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ClientAssignmentHistory, ClientProfileCard, ClientRoutineCard, EditBodyProfileModal } from '@/components/clients'
+import {
+  ClientAssignmentHistory,
+  ClientProfileCard,
+  ClientRoutineCard,
+  EditBodyProfileModal,
+  EditLoadsModal,
+} from '@/components/clients'
 import { useClientOutlet } from '@/hooks/useClientOutlet'
 import { ROUTES } from '@/navigation/routes'
-import type { UpdateBodyProfileInput } from '@/types/client'
+import type { EditLoadsInput, UpdateBodyProfileInput } from '@/types/client'
 
 /**
  * Shows the body profile and the current routine of a client, with the modal that edits the
@@ -21,8 +27,28 @@ import type { UpdateBodyProfileInput } from '@/types/client'
  */
 export function ClientProfilePage() {
   const navigate = useNavigate()
-  const { client, saveBodyProfile, isSavingProfile, profileError, profileErrorField, resetProfileError, showToast } = useClientOutlet()
+  const {
+    client,
+    refetch,
+    saveBodyProfile,
+    isSavingProfile,
+    profileError,
+    profileErrorField,
+    resetProfileError,
+    editLoads,
+    isEditingLoads,
+    loadsError,
+    resetLoadsError,
+    showToast,
+  } = useClientOutlet()
   const [isEditing, setIsEditing] = useState(false)
+  const [isEditingLoadsOpen, setIsEditingLoadsOpen] = useState(false)
+
+  const handleEditLoads = async (input: EditLoadsInput) => {
+    if (!(await editLoads(input))) return
+    setIsEditingLoadsOpen(false)
+    showToast('Cargas guardadas · el cliente las verá al sincronizar su app')
+  }
 
   const handleSave = async (input: UpdateBodyProfileInput) => {
     if (!(await saveBodyProfile(input))) return
@@ -42,11 +68,28 @@ export function ClientProfilePage() {
         />
         <ClientRoutineCard
           routine={client.routine}
+          onRetry={refetch}
           onEdit={() => client.routine && navigate(ROUTES.routineEdit(client.routine.id))}
           onViewVersions={() => client.routine && navigate(ROUTES.routineVersions(client.routine.id))}
+          onEditLoads={() => {
+            resetLoadsError()
+            setIsEditingLoadsOpen(true)
+          }}
         />
       </div>
       <div className="mt-2xl"><ClientAssignmentHistory assignments={client.assignments} /></div>
+
+      {isEditingLoadsOpen && client.routine && (
+        <EditLoadsModal
+          sessions={client.routine.sessions}
+          note={client.routine.note}
+          loads={client.routine.loads}
+          isSubmitting={isEditingLoads}
+          error={loadsError}
+          onSubmit={(input) => void handleEditLoads(input)}
+          onClose={() => setIsEditingLoadsOpen(false)}
+        />
+      )}
 
       {isEditing && (
         <EditBodyProfileModal

@@ -7,7 +7,6 @@
 
 import { Card, Icon, Text } from '@/components/ui'
 import type { RoutineSession } from '@/types/routine'
-import { formatKg } from '@/utils/format'
 
 /**
  * Props accepted by {@link RoutineSessionCard}.
@@ -31,7 +30,7 @@ export function RoutineSessionCard({ session }: RoutineSessionCardProps) {
           <li key={exercise.exerciseId} className="flex items-start gap-md">
             <Icon name="fitness_center" size={16} className="text-content-secondary" />
             <Text as="span" variant="body-m" tone="secondary">
-              {exercise.exerciseName} · {exercise.sets} × {exercise.reps} · {formatKg(exercise.targetLoadKg)} ·{' '}
+              {exercise.exerciseName} · {exercise.sets} × {exercise.reps} ·{' '}
               {exercise.restSeconds} s
             </Text>
           </li>

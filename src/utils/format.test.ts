@@ -50,6 +50,7 @@ describe('format', () => {
     expect(formatNumber(3625)).toBe('3 625')
     expect(formatNumber(78, 1)).toBe('78,0')
     expect(formatNumber(-1200.5, 1)).toBe('-1 200,5')
+    expect(formatNumber(1.15, 1)).toBe('1,1')
   })
 
   it('formats a weight with one decimal only when it is not whole', () => {
@@ -69,5 +70,21 @@ describe('format', () => {
 
   it('formats a date for date inputs in local time', () => {
     expect(toIsoDate(new Date(2026, 8, 5))).toBe('2026-09-05')
+  })
+})
+
+describe('recognition number formatting', () => {
+  it.each([
+    [71.8, '71,8'],
+    [89.3, '89,3'],
+    [69.8, '69,8'],
+    [0.755, '0,755'],
+    [1234.56, '1 234,56'],
+    [100, '100'],
+  ])('keeps decimal precision and a comma for %s', (value, expected) => {
+    expect(formatNumber(Number(value), 'auto')).toBe(expected)
+  })
+  it('localizes large counts while retaining the correct noun', () => {
+    expect(formatCount(1234, 'reconocimiento', 'reconocimientos')).toBe('1 234 reconocimientos')
   })
 })

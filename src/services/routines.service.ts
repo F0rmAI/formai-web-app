@@ -39,7 +39,7 @@ interface RoutineSessionResource {
     exerciseName: string
     sets: number
     reps: number
-    targetLoadKg: number
+    machineId?: string | null
     restSeconds: number
   }[]
 }
@@ -82,10 +82,7 @@ function toSession(resource: RoutineSessionResource): RoutineSession {
   return {
     order: resource.order,
     label: resource.label,
-    exercises: (resource.exercises ?? []).map((exercise) => ({
-      ...exercise,
-      targetLoadKg: Number(exercise.targetLoadKg) || 0,
-    })),
+    exercises: resource.exercises ?? [],
   }
 }
 
@@ -265,12 +262,12 @@ export const routinesService = {
    * Assigns a routine to clients; the routine each one was following is closed.
    *
    * @param routineId - Identifier of the routine.
-   * @param input - Clients and first day of the assignment.
+   * @param input - Clients, first day, training days and the optional note of the assignment.
    * @throws {@link ServiceError} with code `CLIENT_NOT_ASSIGNABLE` when a client is not active.
    */
   async assign(routineId: string, input: AssignRoutineInput): Promise<void> {
     try {
-      await apiClient.post(`/routines/${routineId}/assignments`, input)
+      await apiClient.post(`/routines/${routineId}/assignments`, { ...input, note: input.note?.trim() || null })
     } catch (error) {
       throwServiceError<RoutinesErrorCode>(
         error,
@@ -278,7 +275,7 @@ export const routinesService = {
           400: { code: 'VALIDATION', message: 'Revisa los clientes, la fecha y los días elegidos. La asignación podría haberse aplicado solo a algunos clientes.' },
           403: { code: 'ROUTINE_NOT_FOUND', message: 'No tienes acceso a esta rutina. La asignación podría haberse aplicado solo a algunos clientes.' },
           404: { code: 'ROUTINE_NOT_FOUND', message: 'No encontramos esta rutina. La asignación podría haberse aplicado solo a algunos clientes.' },
-          422: { code: 'CLIENT_NOT_ASSIGNABLE', message: 'Uno o más clientes no están activos. La asignación podría haberse aplicado solo a algunos clientes.' },
+          422: { code: 'CLIENT_NOT_ASSIGNABLE', message: 'Revisa las cargas y que todos los clientes estén activos. La asignación podría haberse aplicado solo a algunos clientes.' },
         },
         { code: 'UNEXPECTED', message: 'No pudimos completar la asignación. Podría haberse aplicado solo a algunos clientes.' },
       )

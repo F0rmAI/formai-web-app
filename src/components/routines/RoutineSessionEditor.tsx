@@ -13,7 +13,6 @@ import { fieldKey } from '@/utils/routine-editor'
 const numberFields = [
   { field: 'sets', label: 'Series', inputMode: 'numeric' },
   { field: 'reps', label: 'Repeticiones', inputMode: 'numeric' },
-  { field: 'targetLoadKg', label: 'Carga (kg)', inputMode: 'decimal' },
   { field: 'restSeconds', label: 'Descanso (s)', inputMode: 'numeric' },
 ] as const
 
@@ -77,7 +76,7 @@ export function RoutineSessionEditor({
               icon="fitness_center"
               placeholder="Elige un ejercicio"
               error={errors[fieldKey(exercise.localId, 'exerciseId')]}
-              className="col-span-2 lg:col-span-4"
+              className="col-span-2 lg:col-span-6"
             />
             {numberFields.map(({ field, label, inputMode }) => (
               <TextField

@@ -32,7 +32,7 @@ export interface AppShellProps {
  * Renders the frame of the signed-in pages: the sidebar and the content area.
  *
  * @remarks
- * Mobile-first: the sidebar is a top bar with a drawer on small screens and a fixed 264 px column
+ * Mobile-first: the sidebar is a top bar with a drawer on small screens and a sticky 264 px column
  * from the `lg` breakpoint.
  *
  * @example
@@ -42,19 +42,29 @@ export interface AppShellProps {
  * </AppShell>
  * ```
  */
-export function AppShell({ children, roleLabel, sections, activeId, onNavigate, user, onSignOut }: AppShellProps) {
+export function AppShell({
+  children,
+  roleLabel,
+  sections,
+  activeId,
+  onNavigate,
+  user,
+  onSignOut,
+}: AppShellProps) {
   return (
     <div className="flex min-h-screen bg-surface-background">
-      <Sidebar
-        roleLabel={roleLabel}
-        sections={sections}
-        activeId={activeId}
-        onNavigate={onNavigate}
-        user={user}
-        onSignOut={onSignOut}
-        className="fixed inset-x-0 top-0 z-40 lg:inset-y-0 lg:right-auto"
-      />
-      <main className="min-h-screen min-w-0 flex-1 px-xl pt-[88px] pb-page-bottom sm:px-2xl lg:ml-[264px] lg:px-10 lg:pt-9">
+      <div className="lg:w-[264px] lg:shrink-0 lg:border-r lg:border-line-subtle lg:bg-surface-card">
+        <Sidebar
+          roleLabel={roleLabel}
+          sections={sections}
+          activeId={activeId}
+          onNavigate={onNavigate}
+          user={user}
+          onSignOut={onSignOut}
+          className="fixed inset-x-0 top-0 z-40 lg:sticky lg:inset-auto lg:top-0 lg:w-full lg:border-r-0"
+        />
+      </div>
+      <main className="min-h-screen min-w-0 flex-1 px-xl pt-[88px] pb-page-bottom sm:px-2xl lg:px-10 lg:pt-9">
         {children}
       </main>
     </div>
