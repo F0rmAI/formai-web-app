@@ -132,7 +132,7 @@ export function formatDateTime(value: string | null | undefined, style: DateStyl
  * Formats a number with a space between thousands and a decimal comma.
  *
  * @param value - Number to format.
- * @param decimals - Decimal places to keep.
+ * @param decimals - Fixed decimal places, or `auto` to preserve significant fractional digits.
  * @returns The formatted number.
  *
  * @example
@@ -141,11 +141,21 @@ export function formatDateTime(value: string | null | undefined, style: DateStyl
  * formatNumber(78, 1); // '78,0'
  * ```
  */
-export function formatNumber(value: number, decimals = 0): string {
-  const [integer, fraction] = Math.abs(value).toFixed(decimals).split('.')
-  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  const sign = value < 0 ? '-' : ''
-  return fraction ? `${sign}${grouped},${fraction}` : `${sign}${grouped}`
+export function formatNumber(value: number, decimals: number | 'auto' = 0): string {
+  // es-PE can use a decimal point in ICU; the product explicitly requires a comma and spaced groups.
+  const formatter = new Intl.NumberFormat('es-PE', {
+    minimumFractionDigits: decimals === 'auto' ? 0 : decimals,
+    maximumFractionDigits: decimals === 'auto' ? 20 : decimals,
+  })
+  const displayValue = decimals === 'auto' ? value : Number(value.toFixed(decimals))
+  return formatter
+    .formatToParts(value === 0 ? 0 : displayValue)
+    .map((part) => {
+      if (part.type === 'decimal') return ','
+      if (part.type === 'group') return ' '
+      return part.value
+    })
+    .join('')
 }
 
 /**
@@ -180,7 +190,7 @@ export function formatKg(value: number, decimals = Number.isInteger(value) ? 0 :
  * ```
  */
 export function formatCount(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`
+  return `${formatNumber(count)} ${count === 1 ? singular : plural}`
 }
 
 /**

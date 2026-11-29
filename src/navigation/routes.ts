@@ -15,6 +15,11 @@ export const ROUTES = {
   forgotPasswordSent: '/forgot-password/sent',
   passwordReset: '/password-reset',
   clientGate: '/access-app',
+  machines: '/machines',
+  machineNew: '/machines/new',
+  machineReview: (machineId: string) => `/machines/${machineId}/review`,
+  recognitionSettings: '/recognition-settings',
+  recognition: '/recognition',
   clients: '/clients',
   client: (clientId: string) => `/clients/${clientId}`,
   clientWorkouts: (clientId: string) => `/clients/${clientId}/workouts`,
@@ -26,4 +31,6 @@ export const ROUTES = {
   routine: (routineId: string) => `/routines/${routineId}`,
   routineEdit: (routineId: string) => `/routines/${routineId}/edit`,
   routineVersions: (routineId: string) => `/routines/${routineId}/versions`,
+  routineAssign: (routineId: string, clientId?: string) =>
+    `/routines/${routineId}/assign${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ''}`,
 } as const

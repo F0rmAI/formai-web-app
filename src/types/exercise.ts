@@ -38,6 +38,8 @@ export interface Exercise {
   muscleGroup: string
   /** Equipment or machine it needs, or `null` when it needs none. */
   equipment: string | null
+  /** Published machine linked to this exercise, or null. */
+  machineId?: string | null
   /** Whether it can be used in new routines. */
   status: ExerciseStatus
   /** Global catalog (read-only) or the trainer's own exercise. */

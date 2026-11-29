@@ -20,6 +20,8 @@ import { type ErrorMapping, throwServiceError } from './service-error'
  * - `UNEXPECTED`: any other failure.
  */
 export type ExercisesErrorCode =
+  | 'MACHINE_UNAVAILABLE'
+  | 'READ_ONLY'
   | 'NAME_ALREADY_EXISTS'
   | 'INVALID_MUSCLE_GROUP'
   | 'EXERCISE_NOT_FOUND'
@@ -34,6 +36,7 @@ interface ExerciseResource {
   name: string
   muscleGroup: string
   equipment: string | null
+  machineId?: string | null
   status: string
   origin: string
   routineCount: number
@@ -50,6 +53,7 @@ function toExercise(resource: ExerciseResource): Exercise {
     name: resource.name,
     muscleGroup: resource.muscleGroup,
     equipment: resource.equipment?.trim() || null,
+    machineId: resource.machineId ?? null,
     status: resource.status === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE',
     origin: resource.origin === 'GLOBAL' ? 'GLOBAL' : 'OWN',
     routineCount: resource.routineCount ?? 0,
@@ -86,12 +90,18 @@ export const exercisesService = {
    * @returns The matching exercises sorted by name; an empty array when there are none.
    * @throws {@link ServiceError} with an {@link ExercisesErrorCode} when the request fails.
    */
-  async list(status: ExerciseStatus, signal?: AbortSignal, filters: ExerciseFilters = {}): Promise<Exercise[]> {
+  async list(
+    status: ExerciseStatus,
+    signal?: AbortSignal,
+    filters: ExerciseFilters = {},
+  ): Promise<Exercise[]> {
     try {
       const exercises: Exercise[] = []
       let totalPages = 1
       for (let page = 0; page < totalPages; page += 1) {
-        const result = await apiClient.get<ExercisePageResource>(toListPath(status, filters, page), { signal })
+        const result = await apiClient.get<ExercisePageResource>(toListPath(status, filters, page), {
+          signal,
+        })
         totalPages = Math.max(result.totalPages, 1)
         exercises.push(...result.content.map(toExercise))
       }
@@ -146,6 +156,26 @@ export const exercisesService = {
     }
   },
 
+  /** Links an eligible exercise to a published machine; the server enforces role, origin and publication. */
+  async linkMachine(exerciseId: string, machineId: string): Promise<void> {
+    try {
+      await apiClient.put(`/exercises/${exerciseId}/machine-link`, { machineId })
+    } catch (error) {
+      throwServiceError(
+        error,
+        {
+          422: {
+            code: 'MACHINE_UNAVAILABLE',
+            message: 'Esta máquina ya no está publicada. Actualiza la lista y elige otra.',
+          },
+          403: { code: 'READ_ONLY', message: 'No tienes permisos para vincular este ejercicio.' },
+          404: NOT_FOUND,
+        },
+        UNEXPECTED,
+      )
+    }
+  },
+
   /**
    * Archives an exercise so it no longer shows up when building routines.
    *
@@ -186,10 +216,17 @@ export const exercisesService = {
     try {
       await apiClient.delete(`/exercises/${exerciseId}`)
     } catch (error) {
-      throwServiceError<ExercisesErrorCode>(error, {
-        404: NOT_FOUND,
-        409: { code: 'EXERCISE_IN_USE', message: 'Este ejercicio se usa en una rutina. Archívalo en lugar de eliminarlo.' },
-      }, UNEXPECTED)
+      throwServiceError<ExercisesErrorCode>(
+        error,
+        {
+          404: NOT_FOUND,
+          409: {
+            code: 'EXERCISE_IN_USE',
+            message: 'Este ejercicio se usa en una rutina. Archívalo en lugar de eliminarlo.',
+          },
+        },
+        UNEXPECTED,
+      )
     }
   },
 }

@@ -6,7 +6,7 @@
  */
 
 import { useOutletContext } from 'react-router-dom'
-import type { ClientDetail, PersonalizeAssignmentInput, UpdateBodyProfileInput } from '@/types/client'
+import type { ClientDetail, EditLoadsInput, UpdateBodyProfileInput } from '@/types/client'
 import type { ToastTone } from '@/types/ui'
 
 /**
@@ -27,14 +27,14 @@ export interface ClientOutletContext {
   profileErrorField: 'goal' | 'height' | 'weight' | null
   /** Clears the message of the failed save. */
   resetProfileError: () => void
-  /** Saves the client's note and adjustments; resolves with `true` when it succeeds. */
-  personalizeAssignment: (input: PersonalizeAssignmentInput) => Promise<boolean>
-  /** Whether the personalization is being saved. */
-  isPersonalizing: boolean
-  /** Message of the failed save of the personalization. */
-  personalizeError: string | null
-  /** Clears the message of the failed personalization. */
-  resetPersonalizeError: () => void
+  /** Saves the client's note and loads; resolves with `true` when it succeeds. */
+  editLoads: (input: EditLoadsInput) => Promise<boolean>
+  /** Whether the load update is being saved. */
+  isEditingLoads: boolean
+  /** Message of the failed save of the load update. */
+  loadsError: string | null
+  /** Clears the message of the failed load update. */
+  resetLoadsError: () => void
   /** Shows a short message over the page. */
   showToast: (message: string, tone?: ToastTone) => void
 }
