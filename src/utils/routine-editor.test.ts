@@ -31,7 +31,7 @@ const routine: Routine = {
     {
       order: 1,
       label: 'Día A',
-      exercises: [{ exerciseId: 'e1', exerciseName: 'Press', sets: 4, reps: 8, targetLoadKg: 60.5, restSeconds: 120 }],
+      exercises: [{ exerciseId: 'e1', exerciseName: 'Press', sets: 4, reps: 8, restSeconds: 120 }],
     },
   ],
 }
@@ -49,20 +49,13 @@ describe('routine-editor', () => {
   it('fills the form from an existing routine and converts it back', () => {
     const state = toEditorState(routine)
 
-    expect(state.sessions[0].exercises[0]).toMatchObject({ exerciseId: 'e1', sets: '4', targetLoadKg: '60.5' })
+    expect(state.sessions[0].exercises[0]).toMatchObject({ exerciseId: 'e1', sets: '4' })
     expect(toSaveInput(state)).toEqual({
       name: 'Fuerza base',
       sessions: [
-        { label: 'Día A', exercises: [{ exerciseId: 'e1', sets: 4, reps: 8, targetLoadKg: 60.5, restSeconds: 120 }] },
+        { label: 'Día A', exercises: [{ exerciseId: 'e1', sets: 4, reps: 8, restSeconds: 120 }] },
       ],
     })
-  })
-
-  it('reads a load typed with a decimal comma', () => {
-    const state = toEditorState(routine)
-    state.sessions[0].exercises[0].targetLoadKg = '62,5'
-
-    expect(toSaveInput(state).sessions[0].exercises[0].targetLoadKg).toBe(62.5)
   })
 
   it('adds and removes sessions at the end, within the limits of a week', () => {
@@ -85,7 +78,7 @@ describe('routine-editor', () => {
     const exercise = state.sessions[0].exercises[0]
     exercise.sets = '0'
     exercise.reps = ''
-    exercise.targetLoadKg = '-1'
+    exercise.restSeconds = '-1'
 
     const errors = validateEditorState(state)
 
@@ -93,7 +86,7 @@ describe('routine-editor', () => {
     expect(errors.fields[fieldKey(exercise.localId, 'exerciseId')]).toBe('Obligatorio')
     expect(errors.fields[fieldKey(exercise.localId, 'sets')]).toBe('Mayor que 0')
     expect(errors.fields[fieldKey(exercise.localId, 'reps')]).toBe('Obligatorio')
-    expect(errors.fields[fieldKey(exercise.localId, 'targetLoadKg')]).toBe('No puede ser negativo')
+    expect(errors.fields[fieldKey(exercise.localId, 'restSeconds')]).toBe('No puede ser negativo')
     expect(hasEditorErrors(errors)).toBe(true)
   })
 

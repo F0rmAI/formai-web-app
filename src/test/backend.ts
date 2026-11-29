@@ -29,10 +29,14 @@ export interface FakeRequest {
  * @returns The response, with the problem content type for failures, as the backend sends them.
  */
 export function jsonResponse(body: unknown, status = 200): Response {
-  if (status === 500) return new Response('Unexpected error', { status, headers: { 'content-type': 'text/plain' } })
+  if (status === 500)
+    return new Response('Unexpected error', { status, headers: { 'content-type': 'text/plain' } })
   return new Response(body === undefined ? null : JSON.stringify(body), {
     status,
-    headers: status === 204 ? {} : { 'content-type': status >= 400 ? 'application/problem+json' : 'application/json' },
+    headers:
+      status === 204
+        ? {}
+        : { 'content-type': status >= 400 ? 'application/problem+json' : 'application/json' },
   })
 }
 
@@ -47,14 +51,21 @@ function isStatusReply(reply: FakeReply): reply is { status: number; body?: unkn
  * with it, and the longest matching key wins. A reply can be a function of the request.
  * @returns The list of requests received, in order.
  */
-export function stubBackend(routes: Record<string, FakeReply | ((request: FakeRequest) => FakeReply)>): FakeRequest[] {
+export function stubBackend(
+  routes: Record<string, FakeReply | ((request: FakeRequest) => FakeReply)>,
+): FakeRequest[] {
   const requests: FakeRequest[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input).replace(API_URL, '')
       const method = init?.method ?? 'GET'
-      const request: FakeRequest = { method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined }
+      const request: FakeRequest = {
+        method,
+        path,
+        body:
+          init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined,
+      }
       requests.push(request)
       const key = Object.keys(routes)
         .filter((candidate) => `${method} ${path}`.startsWith(candidate))

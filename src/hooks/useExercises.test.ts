@@ -15,7 +15,7 @@ import { useExercises } from './useExercises'
 vi.mock('@/services/exercises.service', () => ({
   exercisesService: {
     list: vi.fn(),
-    muscleGroups: vi.fn().mockResolvedValue(['Pectoral']),
+    muscleGroups: vi.fn().mockResolvedValue(['Pecho']),
     create: vi.fn(),
     archive: vi.fn(),
     restore: vi.fn(),
@@ -23,11 +23,11 @@ vi.mock('@/services/exercises.service', () => ({
   },
 }))
 
-const press: Exercise = { id: 'e1', name: 'Press', muscleGroup: 'Pectoral', equipment: null, status: 'ACTIVE', origin: 'OWN', routineCount: 2 }
+const press: Exercise = { id: 'e1', name: 'Press', muscleGroup: 'Pecho', equipment: null, status: 'ACTIVE', origin: 'OWN', routineCount: 2 }
 
 describe('useExercises', () => {
   beforeEach(() => {
-    vi.mocked(exercisesService.muscleGroups).mockReset().mockResolvedValue(['Pectoral'])
+    vi.mocked(exercisesService.muscleGroups).mockReset().mockResolvedValue(['Pecho'])
     vi.mocked(exercisesService.list).mockReset().mockResolvedValue([press])
     vi.mocked(exercisesService.create).mockReset()
     vi.mocked(exercisesService.archive).mockReset()
@@ -52,7 +52,7 @@ describe('useExercises', () => {
 
     let outcome
     await act(async () => {
-      outcome = await result.current.createExercise({ name: 'Press', muscleGroup: 'Pectoral' })
+      outcome = await result.current.createExercise({ name: 'Press', muscleGroup: 'Pecho' })
     })
 
     expect(outcome).toEqual({ ok: true, value: press })
@@ -65,7 +65,7 @@ describe('useExercises', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false))
 
     await act(async () => {
-      await result.current.createExercise({ name: 'Press', muscleGroup: 'Pectoral' })
+      await result.current.createExercise({ name: 'Press', muscleGroup: 'Pecho' })
     })
 
     expect(result.current.createError).toBe('Ya tienes ese nombre.')
@@ -120,11 +120,11 @@ describe('useExercises', () => {
 
 it('exposes reference-data failures and retries without losing the exercises', async () => {
   vi.mocked(exercisesService.list).mockResolvedValue([press])
-  vi.mocked(exercisesService.muscleGroups).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(['Pectoral'])
+  vi.mocked(exercisesService.muscleGroups).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(['Pecho'])
   const { result } = renderHook(() => useExercises())
   await waitFor(() => expect(result.current.muscleGroupsError).toBeTruthy())
   expect(result.current.exercises).toEqual([press])
   act(() => result.current.retryMuscleGroups())
-  await waitFor(() => expect(result.current.muscleGroups).toEqual(['Pectoral']))
+  await waitFor(() => expect(result.current.muscleGroups).toEqual(['Pecho']))
   expect(result.current.muscleGroupsError).toBeNull()
 })

@@ -13,7 +13,16 @@ import { GuestOnly, RequireAuth } from './RouteGuards'
 
 /** Renders the guarded routes at a path, with or without a session. */
 function renderAt(path: string, isAuthenticated: boolean, isRestoring = false) {
-  const auth: AuthContextValue = { isAuthenticated, isRestoring, user: null, login: vi.fn(), register: vi.fn(), logout: vi.fn() }
+  const auth: AuthContextValue = {
+    isAuthenticated,
+    isRestoring,
+    user: isAuthenticated
+      ? { id: 'u1', email: 'trainer@example.test', roles: ['TRAINER'], status: 'ACTIVE' }
+      : null,
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+  }
   render(
     <AuthContext.Provider value={auth}>
       <MemoryRouter initialEntries={[path]}>

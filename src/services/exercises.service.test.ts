@@ -12,7 +12,7 @@ import { exercisesService } from './exercises.service'
 const press = {
   id: 'e1',
   name: 'Press inclinado',
-  muscleGroup: 'Pectoral',
+  muscleGroup: 'Pecho',
   equipment: 'Mancuernas',
   status: 'ACTIVE',
   origin: 'OWN',
@@ -38,7 +38,10 @@ describe('exercisesService', () => {
 
     expect(requests).toHaveLength(1)
     expect(requests[0].path).toBe('/exercises?page=0&size=100&status=ACTIVE')
-    expect(result).toEqual([press, { ...curl, equipment: null }])
+    expect(result).toEqual([
+      { ...press, machineId: null },
+      { ...curl, equipment: null, machineId: null },
+    ])
   })
 
   it('sends the muscle group and origin filters', async () => {
@@ -46,28 +49,47 @@ describe('exercisesService', () => {
 
     await exercisesService.list('ACTIVE', undefined, { muscleGroup: 'Bíceps', origin: 'GLOBAL' })
 
-    expect(requests[0].path).toBe('/exercises?page=0&size=100&status=ACTIVE&muscleGroup=B%C3%ADceps&origin=GLOBAL')
+    expect(requests[0].path).toBe(
+      '/exercises?page=0&size=100&status=ACTIVE&muscleGroup=B%C3%ADceps&origin=GLOBAL',
+    )
+  })
+
+  it('pages the administrator global catalog and retains published machine links', async () => {
+    const requests = stubBackend({
+      'GET /exercises?page=0': { content: [{ ...press, origin: 'GLOBAL', machineId: 'm1' }], totalPages: 2 },
+      'GET /exercises?page=1': { content: [{ ...press, id: 'e3', origin: 'GLOBAL', machineId: null }], totalPages: 2 },
+    })
+    const result = await exercisesService.list('ACTIVE', undefined, { origin: 'GLOBAL' })
+    expect(requests.map((request) => request.path)).toEqual([
+      '/exercises?page=0&size=100&status=ACTIVE&origin=GLOBAL',
+      '/exercises?page=1&size=100&status=ACTIVE&origin=GLOBAL',
+    ])
+    expect(result.map(({ id, machineId }) => ({ id, machineId }))).toEqual([{ id: 'e1', machineId: 'm1' }, { id: 'e3', machineId: null }])
   })
 
   it('reads the standard muscle groups from the backend', async () => {
-    stubBackend({ 'GET /muscle-groups': ['Pectoral', 'Espalda'] })
+    stubBackend({ 'GET /muscle-groups': ['Pecho', 'Espalda', 'Piernas'] })
 
-    await expect(exercisesService.muscleGroups()).resolves.toEqual(['Pectoral', 'Espalda'])
+    await expect(exercisesService.muscleGroups()).resolves.toEqual(['Pecho', 'Espalda', 'Piernas'])
   })
 
   it('creates an exercise with trimmed values', async () => {
     const requests = stubBackend({ 'POST /exercises': press })
 
-    const created = await exercisesService.create({ name: ' Press inclinado ', muscleGroup: 'Pectoral', equipment: '' })
+    const created = await exercisesService.create({
+      name: ' Press inclinado ',
+      muscleGroup: 'Pecho',
+      equipment: '',
+    })
 
-    expect(requests[0].body).toEqual({ name: 'Press inclinado', muscleGroup: 'Pectoral', equipment: null })
+    expect(requests[0].body).toEqual({ name: 'Press inclinado', muscleGroup: 'Pecho', equipment: null })
     expect(created).toMatchObject({ id: 'e1', origin: 'OWN' })
   })
 
   it('reports a duplicate name with the message of the catalog', async () => {
     stubBackend({ 'POST /exercises': { status: 409, body: { detail: 'Exercise name already exists' } } })
 
-    await expect(exercisesService.create({ name: 'Press', muscleGroup: 'Pectoral' })).rejects.toMatchObject({
+    await expect(exercisesService.create({ name: 'Press', muscleGroup: 'Pecho' })).rejects.toMatchObject({
       code: 'NAME_ALREADY_EXISTS',
       message: 'Ya existe un ejercicio con este nombre en el catálogo global o en tus ejercicios.',
     })
@@ -110,5 +132,26 @@ describe('exercisesService', () => {
     stubBackend({ 'DELETE /exercises/zz': { status: 404 } })
 
     await expect(exercisesService.remove('zz')).rejects.toMatchObject({ code: 'EXERCISE_NOT_FOUND' })
+  })
+})
+
+describe('exercise machine-link contract', () => {
+  it('maps the nullable machine id and sends the exact link body', async () => {
+    const requests = stubBackend({
+      'GET /exercises': { content: [{ ...press, machineId: 'm1' }], totalPages: 1 },
+      'PUT /exercises/e1/machine-link': { status: 204 },
+    })
+    expect((await exercisesService.list('ACTIVE'))[0].machineId).toBe('m1')
+    await exercisesService.linkMachine('e1', 'm1')
+    expect(requests.at(-1)?.body).toEqual({ machineId: 'm1' })
+  })
+  it('translates an unpublished-machine rejection', async () => {
+    stubBackend({
+      'PUT /exercises/e1/machine-link': { status: 422, body: { detail: 'Machine not published' } },
+    })
+    await expect(exercisesService.linkMachine('e1', 'm1')).rejects.toMatchObject({
+      code: 'MACHINE_UNAVAILABLE',
+      message: expect.stringContaining('ya no está publicada'),
+    })
   })
 })

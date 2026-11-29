@@ -29,7 +29,7 @@ const routine: Routine = {
     {
       order: 1,
       label: 'Día A',
-      exercises: [{ exerciseId: 'e1', exerciseName: 'Press', sets: 4, reps: 8, targetLoadKg: 60, restSeconds: 120 }],
+      exercises: [{ exerciseId: 'e1', exerciseName: 'Press', sets: 4, reps: 8, restSeconds: 120 }],
     },
   ],
 }
@@ -124,7 +124,7 @@ describe('useRoutineEditor', () => {
 
     expect(routinesService.update).toHaveBeenCalledWith('r1', {
       name: 'Fuerza base',
-      sessions: [{ label: 'Día A', exercises: [{ exerciseId: 'e1', sets: 4, reps: 8, targetLoadKg: 60, restSeconds: 120 }] }],
+      sessions: [{ label: 'Día A', exercises: [{ exerciseId: 'e1', sets: 4, reps: 8, restSeconds: 120 }] }],
     })
     expect(outcome).toEqual({ ok: true, value: saved })
   })

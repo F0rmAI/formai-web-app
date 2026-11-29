@@ -17,7 +17,7 @@ import { ExercisesPage } from './ExercisesPage'
 vi.mock('@/services/exercises.service', () => ({
   exercisesService: {
     list: vi.fn(),
-    muscleGroups: vi.fn().mockResolvedValue(['Pectoral']),
+    muscleGroups: vi.fn().mockResolvedValue(['Pecho', 'Espalda', 'Piernas']),
     create: vi.fn(),
     archive: vi.fn(),
     restore: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock('@/services/exercises.service', () => ({
   },
 }))
 
-const unused: Exercise = { id: 'e1', name: 'Press', muscleGroup: 'Pectoral', equipment: null, status: 'ACTIVE', origin: 'OWN', routineCount: 0 }
+const unused: Exercise = { id: 'e1', name: 'Press', muscleGroup: 'Pecho', equipment: null, status: 'ACTIVE', origin: 'OWN', routineCount: 0 }
 const used: Exercise = { ...unused, id: 'e2', name: 'Curl', routineCount: 2 }
 const archived: Exercise = { ...unused, id: 'e3', name: 'Remo', status: 'ARCHIVED' }
 
@@ -63,4 +63,16 @@ describe('ExercisesPage', () => {
     expect(await screen.findByText('Archívalo en lugar de eliminarlo.')).toBeInTheDocument()
     expect(exercisesService.list).toHaveBeenCalledTimes(1)
   })
+  it('uses the three server muscle groups in both the filter and the creation select', async () => {
+    render(<ExercisesPage />, { wrapper: withRouter('/exercises') })
+    const filter = screen.getByLabelText('Grupo muscular')
+    await within(filter).findByRole('option', { name: 'Piernas' })
+    expect(within(filter).getAllByRole('option').map((option) => option.textContent)).toEqual(['Todos', 'Pecho', 'Espalda', 'Piernas'])
+    await userEvent.selectOptions(filter, 'Espalda')
+    expect(exercisesService.list).toHaveBeenLastCalledWith('ACTIVE', expect.any(AbortSignal), { muscleGroup: 'Espalda' })
+    await userEvent.click(screen.getByRole('button', { name: 'Nuevo ejercicio' }))
+    const select = within(screen.getByRole('dialog')).getByLabelText('Grupo muscular')
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Elige un grupo muscular', 'Pecho', 'Espalda', 'Piernas'])
+  })
+
 })
