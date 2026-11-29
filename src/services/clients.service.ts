@@ -14,11 +14,11 @@ import type {
   ClientStatusFilter,
   ClientSummary,
   CurrentRoutine,
-  PersonalizeAssignmentInput,
+  EditLoadsInput,
   RegisterClientInput,
   UpdateBodyProfileInput,
 } from '@/types/client'
-import type { PrescriptionAdjustment, RoutineSession, TrainingDay } from '@/types/routine'
+import type { AssignmentLoad, RoutineSession, TrainingDay } from '@/types/routine'
 import { formatDate, formatDateTime } from '@/utils/format'
 import { ApiError, apiClient } from './api-client'
 import { ServiceError, throwServiceError } from './service-error'
@@ -32,7 +32,17 @@ import { ServiceError, throwServiceError } from './service-error'
  * - `INVALID_BODY_PROFILE`: the server rejected the profile values.
  * - `UNEXPECTED`: any other failure.
  */
-export type ClientsErrorCode = 'CLIENT_NOT_FOUND' | 'INVALID_CLIENT_NAME' | 'INVALID_BODY_PROFILE' | 'INVALID_GOAL' | 'INVALID_HEIGHT' | 'INVALID_WEIGHT' | 'ALREADY_ACTIVATED' | 'NO_CURRENT_ASSIGNMENT' | 'INVALID_ADJUSTMENT' | 'UNEXPECTED'
+export type ClientsErrorCode =
+  | 'CLIENT_NOT_FOUND'
+  | 'INVALID_CLIENT_NAME'
+  | 'INVALID_BODY_PROFILE'
+  | 'INVALID_GOAL'
+  | 'INVALID_HEIGHT'
+  | 'INVALID_WEIGHT'
+  | 'ALREADY_ACTIVATED'
+  | 'NO_CURRENT_ASSIGNMENT'
+  | 'INVALID_LOAD'
+  | 'UNEXPECTED'
 
 /** Page size that fits the whole portfolio of a trainer in one request. */
 const PAGE_SIZE = 100
@@ -95,7 +105,7 @@ interface AssignmentResource {
   trainingDays: TrainingDay[]
   current: boolean
   note: string | null
-  adjustments: PrescriptionAdjustment[] | null
+  loads: AssignmentLoad[] | null
 }
 
 interface RoutineVersionHolder {
@@ -103,12 +113,11 @@ interface RoutineVersionHolder {
   sessions: RoutineSession[]
 }
 
-function toAdjustments(adjustments: PrescriptionAdjustment[] | null): PrescriptionAdjustment[] {
-  return (adjustments ?? []).map((adjustment) => ({
-    sessionOrder: adjustment.sessionOrder,
-    exerciseId: adjustment.exerciseId,
-    targetLoadKg: adjustment.targetLoadKg === null ? null : Number(adjustment.targetLoadKg),
-    restSeconds: adjustment.restSeconds,
+function toLoads(loads: AssignmentLoad[] | null): AssignmentLoad[] {
+  return (loads ?? []).map((load) => ({
+    sessionOrder: load.sessionOrder,
+    exerciseId: load.exerciseId,
+    targetLoadKg: Number(load.targetLoadKg),
   }))
 }
 
@@ -176,7 +185,10 @@ async function getBodyProfile(clientId: string, signal?: AbortSignal): Promise<B
 }
 
 /** Reads the current routine from the already loaded assignment history. */
-async function getCurrentRoutine(assignments: AssignmentResource[], signal?: AbortSignal): Promise<CurrentRoutine | null> {
+async function getCurrentRoutine(
+  assignments: AssignmentResource[],
+  signal?: AbortSignal,
+): Promise<CurrentRoutine | null> {
   const current = assignments.find((assignment) => assignment.current)
   if (!current) return null
   const routine = await apiClient
@@ -194,15 +206,18 @@ async function getCurrentRoutine(assignments: AssignmentResource[], signal?: Abo
     sessions: (routine?.sessions ?? []).map((session) => ({
       order: session.order,
       label: session.label,
-      exercises: (session.exercises ?? []).map((exercise) => ({
-        ...exercise,
-        targetLoadKg: Number(exercise.targetLoadKg) || 0,
-      })),
+      exercises: session.exercises ?? [],
     })),
     note: current.note?.trim() || null,
-    adjustments: toAdjustments(current.adjustments).filter((adjustment) => !routine ||
-      routine.sessions?.some((session) => session.order === adjustment.sessionOrder &&
-        session.exercises?.some((exercise) => exercise.exerciseId === adjustment.exerciseId))),
+    loads: toLoads(current.loads).filter(
+      (load) =>
+        !routine ||
+        routine.sessions?.some(
+          (session) =>
+            session.order === load.sessionOrder &&
+            session.exercises?.some((exercise) => exercise.exerciseId === load.exerciseId),
+        ),
+    ),
   }
 }
 
@@ -219,44 +234,97 @@ function toAssignment(resource: AssignmentResource): ClientAssignment {
 }
 
 const NOT_FOUND = { code: 'CLIENT_NOT_FOUND', message: 'No se encontró el cliente solicitado.' } as const
-const INVALID_NAME = { code: 'INVALID_CLIENT_NAME', message: 'El nombre completo es obligatorio y debe tener como máximo 120 caracteres.' } as const
-const ALREADY_ACTIVATED = { code: 'ALREADY_ACTIVATED', message: 'Este cliente ya activó su cuenta y no necesita otro código.' } as const
-const UNEXPECTED = { code: 'UNEXPECTED', message: 'No pudimos completar la operación. Inténtalo de nuevo.' } as const
+const INVALID_NAME = {
+  code: 'INVALID_CLIENT_NAME',
+  message: 'El nombre completo es obligatorio y debe tener como máximo 120 caracteres.',
+} as const
+const ALREADY_ACTIVATED = {
+  code: 'ALREADY_ACTIVATED',
+  message: 'Este cliente ya activó su cuenta y no necesita otro código.',
+} as const
+const UNEXPECTED = {
+  code: 'UNEXPECTED',
+  message: 'No pudimos completar la operación. Inténtalo de nuevo.',
+} as const
 
 /**
  * Calls the client endpoints of the backend.
  */
 export const clientsService = {
   /**
-   * Replaces the note and the adjustments of a client's current assignment, without changing the
+   * Replaces the note and the loads of a client's current assignment, without changing the
    * routine other clients may follow.
    *
    * @param clientId - Identifier of the client.
-   * @param input - Note and adjustments; an empty note or list removes them.
-   * @throws {@link ServiceError} with code `NO_CURRENT_ASSIGNMENT`, `INVALID_ADJUSTMENT` or `CLIENT_NOT_FOUND`.
+   * @param input - Note and loads; an empty note or list removes them.
+   * @throws {@link ServiceError} with code `NO_CURRENT_ASSIGNMENT`, `INVALID_LOAD` or `CLIENT_NOT_FOUND`.
    */
-  async personalizeAssignment(clientId: string, input: PersonalizeAssignmentInput): Promise<void> {
+  async editLoads(clientId: string, input: EditLoadsInput): Promise<void> {
     try {
       await apiClient.put(`/clients/${clientId}/assignments/current`, {
         note: input.note.trim() || null,
-        adjustments: input.adjustments,
+        loads: input.loads,
       })
     } catch (error) {
-      throwServiceError<ClientsErrorCode>(error, {
-        400: { code: 'INVALID_ADJUSTMENT', message: 'La nota admite hasta 500 caracteres.' },
-        403: NOT_FOUND,
-        404: { code: 'NO_CURRENT_ASSIGNMENT', message: 'Este cliente ya no tiene una rutina vigente.' },
-        422: { code: 'INVALID_ADJUSTMENT', message: 'Revisa las cargas y descansos: deben ser cero o más.' },
-      }, UNEXPECTED)
+      throwServiceError<ClientsErrorCode>(
+        error,
+        {
+          400: { code: 'INVALID_LOAD', message: 'La nota admite hasta 500 caracteres.' },
+          403: NOT_FOUND,
+          404: { code: 'NO_CURRENT_ASSIGNMENT', message: 'Este cliente ya no tiene una rutina vigente.' },
+          422: {
+            code: 'INVALID_LOAD',
+            message: 'Revisa las cargas: deben ser cero o más y pertenecer a la rutina vigente.',
+          },
+        },
+        UNEXPECTED,
+      )
     }
   },
 
   /** Reads the current assignment of one selected client before replacing a routine. */
-  async getCurrentAssignment(clientId: string, signal?: AbortSignal): Promise<{ routineId: string; routineName: string } | null> {
+  async getCurrentAssignment(
+    clientId: string,
+    signal?: AbortSignal,
+  ): Promise<{ routineId: string; routineName: string } | null> {
     try {
-      const assignments = await apiClient.get<AssignmentResource[]>(`/clients/${clientId}/assignments`, { signal })
+      const assignments = await apiClient.get<AssignmentResource[]>(`/clients/${clientId}/assignments`, {
+        signal,
+      })
       const current = assignments.find((assignment) => assignment.current)
-      return current ? { routineId: current.routineId, routineName: current.routineName?.trim() || 'Rutina de otro entrenador' } : null
+      return current
+        ? {
+            routineId: current.routineId,
+            routineName: current.routineName?.trim() || 'Rutina de otro entrenador',
+          }
+        : null
+    } catch (error) {
+      throwServiceError<ClientsErrorCode>(error, { 403: NOT_FOUND, 404: NOT_FOUND }, UNEXPECTED)
+    }
+  },
+
+  /**
+   * Reads the loads of the latest assignment of one client, to prefill a new assignment.
+   *
+   * @param clientId - Identifier of the client.
+   * @param signal - Signal used to cancel the request.
+   * @returns The loads of the current assignment, or of the one that started last when none is
+   * current, with the name of its routine; `null` when the client has no assignment with loads.
+   * @throws {@link ServiceError} with a {@link ClientsErrorCode} when the request fails.
+   */
+  async getLatestLoads(
+    clientId: string,
+    signal?: AbortSignal,
+  ): Promise<{ routineName: string; loads: AssignmentLoad[] } | null> {
+    try {
+      const assignments = await apiClient.get<AssignmentResource[]>(`/clients/${clientId}/assignments`, {
+        signal,
+      })
+      const latest = assignments.find((assignment) => assignment.current)
+        ?? [...assignments].sort((first, second) => second.startDate.localeCompare(first.startDate))[0]
+      return latest?.loads?.length
+        ? { routineName: latest.routineName?.trim() || 'Rutina anterior', loads: latest.loads }
+        : null
     } catch (error) {
       throwServiceError<ClientsErrorCode>(error, { 403: NOT_FOUND, 404: NOT_FOUND }, UNEXPECTED)
     }
@@ -270,7 +338,11 @@ export const clientsService = {
    * @returns The matching clients; an empty array when there are none.
    * @throws {@link ServiceError} with a {@link ClientsErrorCode} when the request fails.
    */
-  async list(search = '', status: ClientStatusFilter = 'ALL', signal?: AbortSignal): Promise<ClientSummary[]> {
+  async list(
+    search = '',
+    status: ClientStatusFilter = 'ALL',
+    signal?: AbortSignal,
+  ): Promise<ClientSummary[]> {
     const query = toQuery(search, status)
     try {
       const [clients, overviews] = await Promise.all([
@@ -281,6 +353,21 @@ export const clientsService = {
       const summaries = clients.content.map((client) => toSummary(client, overviewById.get(client.id)))
       const derived = status === 'INVITED' || status === 'INVITATION_EXPIRED'
       return derived ? summaries.filter((client) => client.status === status) : summaries
+    } catch (error) {
+      throwServiceError<ClientsErrorCode>(error, {}, UNEXPECTED)
+    }
+  },
+
+  /** Counts the complete active portfolio using the existing paginated client endpoint. */
+  async activeCount(signal?: AbortSignal): Promise<number> {
+    try {
+      let count = 0
+      for (let page = 0; ; page += 1) {
+        const query = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE), status: 'ACTIVE' })
+        const result = await apiClient.get<ClientPageResource>(`/clients?${query.toString()}`, { signal })
+        count += result.content.length
+        if (result.content.length < PAGE_SIZE) return count
+      }
     } catch (error) {
       throwServiceError<ClientsErrorCode>(error, {}, UNEXPECTED)
     }
@@ -350,7 +437,11 @@ export const clientsService = {
     try {
       return await apiClient.put<ClientResource>(`/clients/${clientId}`, { fullName: fullName.trim() })
     } catch (error) {
-      throwServiceError<ClientsErrorCode>(error, { 400: INVALID_NAME, 403: NOT_FOUND, 404: NOT_FOUND }, UNEXPECTED)
+      throwServiceError<ClientsErrorCode>(
+        error,
+        { 400: INVALID_NAME, 403: NOT_FOUND, 404: NOT_FOUND },
+        UNEXPECTED,
+      )
     }
   },
 
@@ -375,7 +466,11 @@ export const clientsService = {
         expiresAt: formatDateTime(code.expiresAt, 'long'),
       }
     } catch (error) {
-      throwServiceError<ClientsErrorCode>(error, { 403: NOT_FOUND, 404: NOT_FOUND, 409: ALREADY_ACTIVATED }, UNEXPECTED)
+      throwServiceError<ClientsErrorCode>(
+        error,
+        { 403: NOT_FOUND, 404: NOT_FOUND, 409: ALREADY_ACTIVATED },
+        UNEXPECTED,
+      )
     }
   },
 
@@ -411,9 +506,15 @@ export const clientsService = {
     } catch (error) {
       if (error instanceof ApiError && error.status === 422 && error.body && typeof error.body === 'object') {
         const field = (error.body as Record<string, unknown>).field
-        if (field === 'goal') throw new ServiceError<ClientsErrorCode>('INVALID_GOAL', 'Revisa el objetivo de entrenamiento.')
-        if (field === 'heightCm') throw new ServiceError<ClientsErrorCode>('INVALID_HEIGHT', 'La estatura debe estar entre 100 y 250 cm.')
-        if (field === 'weightKg') throw new ServiceError<ClientsErrorCode>('INVALID_WEIGHT', 'El peso debe ser mayor que 0 kg.')
+        if (field === 'goal')
+          throw new ServiceError<ClientsErrorCode>('INVALID_GOAL', 'Revisa el objetivo de entrenamiento.')
+        if (field === 'heightCm')
+          throw new ServiceError<ClientsErrorCode>(
+            'INVALID_HEIGHT',
+            'La estatura debe estar entre 100 y 250 cm.',
+          )
+        if (field === 'weightKg')
+          throw new ServiceError<ClientsErrorCode>('INVALID_WEIGHT', 'El peso debe ser mayor que 0 kg.')
       }
       throwServiceError<ClientsErrorCode>(
         error,

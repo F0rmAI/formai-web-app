@@ -12,11 +12,11 @@ import {
   ClientProfileCard,
   ClientRoutineCard,
   EditBodyProfileModal,
-  PersonalizeAssignmentModal,
+  EditLoadsModal,
 } from '@/components/clients'
 import { useClientOutlet } from '@/hooks/useClientOutlet'
 import { ROUTES } from '@/navigation/routes'
-import type { PersonalizeAssignmentInput, UpdateBodyProfileInput } from '@/types/client'
+import type { EditLoadsInput, UpdateBodyProfileInput } from '@/types/client'
 
 /**
  * Shows the body profile and the current routine of a client, with the modal that edits the
@@ -35,19 +35,19 @@ export function ClientProfilePage() {
     profileError,
     profileErrorField,
     resetProfileError,
-    personalizeAssignment,
-    isPersonalizing,
-    personalizeError,
-    resetPersonalizeError,
+    editLoads,
+    isEditingLoads,
+    loadsError,
+    resetLoadsError,
     showToast,
   } = useClientOutlet()
   const [isEditing, setIsEditing] = useState(false)
-  const [isPersonalizingOpen, setIsPersonalizingOpen] = useState(false)
+  const [isEditingLoadsOpen, setIsEditingLoadsOpen] = useState(false)
 
-  const handlePersonalize = async (input: PersonalizeAssignmentInput) => {
-    if (!(await personalizeAssignment(input))) return
-    setIsPersonalizingOpen(false)
-    showToast('Personalización guardada · el cliente la verá al sincronizar su app')
+  const handleEditLoads = async (input: EditLoadsInput) => {
+    if (!(await editLoads(input))) return
+    setIsEditingLoadsOpen(false)
+    showToast('Cargas guardadas · el cliente las verá al sincronizar su app')
   }
 
   const handleSave = async (input: UpdateBodyProfileInput) => {
@@ -71,23 +71,23 @@ export function ClientProfilePage() {
           onRetry={refetch}
           onEdit={() => client.routine && navigate(ROUTES.routineEdit(client.routine.id))}
           onViewVersions={() => client.routine && navigate(ROUTES.routineVersions(client.routine.id))}
-          onPersonalize={() => {
-            resetPersonalizeError()
-            setIsPersonalizingOpen(true)
+          onEditLoads={() => {
+            resetLoadsError()
+            setIsEditingLoadsOpen(true)
           }}
         />
       </div>
       <div className="mt-2xl"><ClientAssignmentHistory assignments={client.assignments} /></div>
 
-      {isPersonalizingOpen && client.routine && (
-        <PersonalizeAssignmentModal
+      {isEditingLoadsOpen && client.routine && (
+        <EditLoadsModal
           sessions={client.routine.sessions}
           note={client.routine.note}
-          adjustments={client.routine.adjustments}
-          isSubmitting={isPersonalizing}
-          error={personalizeError}
-          onSubmit={(input) => void handlePersonalize(input)}
-          onClose={() => setIsPersonalizingOpen(false)}
+          loads={client.routine.loads}
+          isSubmitting={isEditingLoads}
+          error={loadsError}
+          onSubmit={(input) => void handleEditLoads(input)}
+          onClose={() => setIsEditingLoadsOpen(false)}
         />
       )}
 

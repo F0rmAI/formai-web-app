@@ -7,10 +7,11 @@
 
 import { useState } from 'react'
 import { Outlet, useMatch, useNavigate, useParams } from 'react-router-dom'
-import { EditClientNameModal } from '@/components/clients'
+import { ChooseRoutineModal, EditClientNameModal } from '@/components/clients'
 import { PageHeader, TabBar, ToastViewport } from '@/components/layout'
 import { Button, Card, Dialog, EmptyState, LoadingState, TabItem } from '@/components/ui'
 import { useClientDetail } from '@/hooks/useClientDetail'
+import { useRoutines } from '@/hooks/useRoutines'
 import type { ClientOutletContext } from '@/hooks/useClientOutlet'
 import { useToast, type ToastLocationState } from '@/hooks/useToast'
 import { ROUTES } from '@/navigation/routes'
@@ -22,6 +23,22 @@ function toSubtitle(client: ClientDetail): string {
   if (client.status === 'ACTIVE') return `${email} · Activo desde el ${client.activeSince}`
   if (client.status === 'INACTIVE') return `${email} · Inactivo`
   return `${email} · Aún no activa su cuenta`
+}
+
+/** Loads the routines only while the trainer is choosing one for the client. */
+function ChooseRoutine({ clientId, clientName, onClose }: { clientId: string; clientName: string; onClose: () => void }) {
+  const navigate = useNavigate()
+  const { routines, isLoading, error } = useRoutines()
+  return (
+    <ChooseRoutineModal
+      clientName={clientName}
+      routines={routines}
+      isLoading={isLoading}
+      error={error}
+      onSubmit={(routineId) => navigate(ROUTES.routineAssign(routineId, clientId))}
+      onClose={onClose}
+    />
+  )
 }
 
 /** Renders the frame of one client; it is keyed by client so its state never leaks to another. */
@@ -38,10 +55,10 @@ function ClientLayout({ clientId }: { clientId: string }) {
     profileError,
     profileErrorField,
     resetProfileError,
-    personalizeAssignment,
-    isPersonalizing,
-    personalizeError,
-    resetPersonalizeError,
+    editLoads,
+    isEditingLoads,
+    loadsError,
+    resetLoadsError,
     rename,
     isRenaming,
     renameError,
@@ -51,6 +68,7 @@ function ClientLayout({ clientId }: { clientId: string }) {
   } = useClientDetail(clientId)
   const [isConfirmingDeactivation, setIsConfirmingDeactivation] = useState(false)
   const [isRenamingOpen, setIsRenamingOpen] = useState(false)
+  const [isChoosingRoutine, setIsChoosingRoutine] = useState(false)
   const isWorkouts = Boolean(useMatch(ROUTES.clientWorkouts(':clientId')))
   const isProgress = Boolean(useMatch(ROUTES.clientProgress(':clientId')))
 
@@ -94,10 +112,10 @@ function ClientLayout({ clientId }: { clientId: string }) {
     profileError,
     profileErrorField,
     resetProfileError,
-    personalizeAssignment: async (input) => (await personalizeAssignment(input)).ok,
-    isPersonalizing,
-    personalizeError,
-    resetPersonalizeError,
+    editLoads: async (input) => (await editLoads(input)).ok,
+    isEditingLoads,
+    loadsError,
+    resetLoadsError,
     showToast,
   }
 
@@ -133,7 +151,7 @@ function ClientLayout({ clientId }: { clientId: string }) {
                 label="Asignar rutina"
                 icon="event_available"
                 size="md"
-                onClick={() => navigate(ROUTES.routines)}
+                onClick={() => setIsChoosingRoutine(true)}
               />
             )}
           </>
@@ -152,6 +170,9 @@ function ClientLayout({ clientId }: { clientId: string }) {
 
       <div className="mt-2xl">
         <Outlet context={context} />
+        {isChoosingRoutine && (
+          <ChooseRoutine clientId={client.id} clientName={client.fullName} onClose={() => setIsChoosingRoutine(false)} />
+        )}
       </div>
 
       <Dialog
@@ -181,7 +202,7 @@ function ClientLayout({ clientId }: { clientId: string }) {
 }
 
 /**
- * Shows the header, tabs, rename modal and deactivation dialog shared by one client, using
+ * Shows the header, tabs, rename modal, routine chooser and deactivation dialog shared by one client, using
  * {@link useClientDetail} for data and actions; the selected tab renders inside it.
  *
  * @remarks

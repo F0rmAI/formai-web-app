@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import type { PrescriptionAdjustment, RoutineSession, TrainingDay } from '@/types/routine'
+import type { AssignmentLoad, RoutineSession, TrainingDay } from '@/types/routine'
 
 /**
  * Lifecycle states of a client.
@@ -87,19 +87,19 @@ export interface CurrentRoutine {
   sessions: RoutineSession[]
   /** The trainer's note for this client, or `null` when there is none. */
   note: string | null
-  /** This client's own target loads and rests, applied over the routine's prescriptions. */
-  adjustments: PrescriptionAdjustment[]
+  /** This client's assigned loads; omitted exercises use free load. */
+  loads: AssignmentLoad[]
 }
 
 /**
- * Data that personalizes the current assignment of a client; it replaces the previous note and
- * adjustments.
+ * Data that updates the current assignment of a client; it replaces the previous note and
+ * loads.
  */
-export interface PersonalizeAssignmentInput {
+export interface EditLoadsInput {
   /** Note for the client; empty removes it. */
   note: string
-  /** Target loads and rests that differ from the routine's. */
-  adjustments: PrescriptionAdjustment[]
+  /** Assigned loads; an empty list clears them. */
+  loads: AssignmentLoad[]
 }
 
 /** One assignment in the history of a client. */

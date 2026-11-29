@@ -8,7 +8,7 @@
 import { useCallback } from 'react'
 import { clientsService } from '@/services/clients.service'
 import { routinesService } from '@/services/routines.service'
-import type { TrainingDay } from '@/types/routine'
+import type { ClientAssignmentLoads, TrainingDay } from '@/types/routine'
 import { useAsyncAction } from './useAsyncAction'
 import { useAsyncData } from './useAsyncData'
 
@@ -54,8 +54,8 @@ export function useRoutine(routineId: string) {
   const { run: runAssignment } = assignment
   const { refetch: refetchClients } = clients
   const assign = useCallback(
-    async (clientIds: string[], startDate: string, trainingDays: TrainingDay[], note?: string) => {
-      const result = await runAssignment(routineId, { clientIds, startDate, trainingDays, note })
+    async (clientIds: string[], startDate: string, trainingDays: TrainingDay[], note?: string, loads?: ClientAssignmentLoads[]) => {
+      const result = await runAssignment(routineId, { clientIds, startDate, trainingDays, note, loads })
       refetch()
       refetchClients()
       return result

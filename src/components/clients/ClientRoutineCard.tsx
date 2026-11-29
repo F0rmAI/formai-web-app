@@ -7,7 +7,7 @@
 
 import { Badge, Button, Callout, Card, EmptyState, Text } from '@/components/ui'
 import type { CurrentRoutine } from '@/types/client'
-import { formatCount } from '@/utils/format'
+import { formatKg } from '@/utils/format'
 import { formatTrainingDays } from '@/utils/training-days'
 
 /**
@@ -20,17 +20,16 @@ export interface ClientRoutineCardProps {
   onEdit: () => void
   /** Called when the user asks for the version history of the routine. */
   onViewVersions: () => void
-  /** Called when the user asks to set this client's own loads, rests and note. */
-  onPersonalize: () => void
+  /** Called when the user asks to set this client's own loads and note. */
+  onEditLoads: () => void
   /** Reloads the routine after a failed read. */
   onRetry: () => void
 }
 
 /**
- * Shows the current routine of a client with the trainer's note and how many prescriptions are
- * personalized, and reports when the user edits the routine, opens its versions or personalizes it.
+ * Shows every exercise with its assigned kg or free load, and the trainer's note.
  */
-export function ClientRoutineCard({ routine, onEdit, onViewVersions, onPersonalize, onRetry }: ClientRoutineCardProps) {
+export function ClientRoutineCard({ routine, onEdit, onViewVersions, onEditLoads, onRetry }: ClientRoutineCardProps) {
   return (
     <Card className="flex flex-col gap-xl p-2xl">
       <div className="flex items-center justify-between gap-xl">
@@ -48,37 +47,32 @@ export function ClientRoutineCard({ routine, onEdit, onViewVersions, onPersonali
             {routine.version !== null && ` · versión ${routine.version}`}
           </Text>
           <Text variant="body-m" tone="secondary">Días de entrenamiento: {formatTrainingDays(routine.trainingDays)}</Text>
-          <Text variant="body-m" tone="secondary">
-            {routine.adjustments.length === 0
-              ? 'Cargas y descansos de la rutina, sin personalizar'
-              : `${formatCount(routine.adjustments.length, 'ejercicio personalizado', 'ejercicios personalizados')} para este cliente`}
-          </Text>
-          {routine.adjustments.length > 0 && (
-            <ul className="flex flex-col gap-sm">
-              {routine.adjustments.map((adjustment) => {
-                const session = routine.sessions.find((item) => item.order === adjustment.sessionOrder)
-                const exercise = session?.exercises.find((item) => item.exerciseId === adjustment.exerciseId)
-                return (
-                  <li key={`${adjustment.sessionOrder}/${adjustment.exerciseId}`}>
-                    <Text variant="body-m" tone="secondary">
-                      {session?.label ?? `Sesión ${adjustment.sessionOrder}`} · {exercise?.exerciseName ?? 'Ejercicio'}
-                      {adjustment.targetLoadKg !== null && ` · carga: ${adjustment.targetLoadKg} kg`}
-                      {adjustment.restSeconds !== null && ` · descanso: ${adjustment.restSeconds} s`}
-                    </Text>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+          {routine.sessions.map((session) => (
+            <div key={session.order} className="flex flex-col gap-sm">
+              <Text variant="label-m">{session.label}</Text>
+              <ul className="flex flex-col gap-sm">
+                {session.exercises.map((exercise) => {
+                  const load = routine.loads.find((item) => item.sessionOrder === session.order && item.exerciseId === exercise.exerciseId)
+                  return (
+                    <li key={exercise.exerciseId}>
+                      <Text variant="body-m" tone="secondary">
+                        {exercise.exerciseName} · {exercise.sets} × {exercise.reps} · {load ? formatKg(load.targetLoadKg) : 'Carga libre'} · {exercise.restSeconds} s
+                      </Text>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
           {routine.note && <Callout title="Nota para el cliente" description={routine.note} tone="info" />}
           {routine.version === null && (
             <>
-              <Callout title="No pudimos cargar los ejercicios de la rutina" description="Reintenta antes de personalizar; tus ajustes guardados se conservan." tone="warning" />
+              <Callout title="No pudimos cargar los ejercicios de la rutina" description="Reintenta antes de editar las cargas; tus cargas guardadas se conservan." tone="warning" />
               <Button label="Reintentar rutina" variant="secondary" size="sm" onClick={onRetry} />
             </>
           )}
           <div className="flex flex-wrap gap-md">
-            <Button label="Personalizar" icon="tune" size="sm" disabled={routine.version === null} onClick={onPersonalize} />
+            <Button label="Editar cargas" icon="tune" size="sm" disabled={routine.version === null} onClick={onEditLoads} />
             <Button label="Editar rutina" icon="edit_note" variant="secondary" size="sm" onClick={onEdit} />
             <Button label="Ver versiones" icon="history" variant="secondary" size="sm" onClick={onViewVersions} />
           </div>
