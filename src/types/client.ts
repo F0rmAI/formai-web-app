@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import type { TrainingDay } from '@/types/routine'
+import type { AssignmentLoad, RoutineSession, TrainingDay } from '@/types/routine'
 
 /**
  * Lifecycle states of a client.
@@ -83,6 +83,23 @@ export interface CurrentRoutine {
   version: number | null
   /** Training days of the current assignment, in Monday to Sunday order. */
   trainingDays: TrainingDay[]
+  /** Sessions of the routine's current version, with the routine's prescriptions. */
+  sessions: RoutineSession[]
+  /** The trainer's note for this client, or `null` when there is none. */
+  note: string | null
+  /** This client's assigned loads; omitted exercises use free load. */
+  loads: AssignmentLoad[]
+}
+
+/**
+ * Data that updates the current assignment of a client; it replaces the previous note and
+ * loads.
+ */
+export interface EditLoadsInput {
+  /** Note for the client; empty removes it. */
+  note: string
+  /** Assigned loads; an empty list clears them. */
+  loads: AssignmentLoad[]
 }
 
 /** One assignment in the history of a client. */

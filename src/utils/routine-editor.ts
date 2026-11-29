@@ -52,7 +52,7 @@ export function fieldKey(localId: string, field: keyof EditorExercise | 'label')
  * ```
  */
 export function createEditorExercise(): EditorExercise {
-  return { localId: createLocalId(), exerciseId: '', sets: '3', reps: '10', targetLoadKg: '0', restSeconds: '90' }
+  return { localId: createLocalId(), exerciseId: '', sets: '3', reps: '10', restSeconds: '90' }
 }
 
 /**
@@ -110,7 +110,6 @@ export function toEditorState(routine: Routine): RoutineEditorState {
         exerciseId: exercise.exerciseId,
         sets: String(exercise.sets),
         reps: String(exercise.reps),
-        targetLoadKg: String(exercise.targetLoadKg),
         restSeconds: String(exercise.restSeconds),
       })),
     })),
@@ -165,11 +164,9 @@ export function validateEditorState(state: RoutineEditorState): RoutineEditorErr
         if (Number.isNaN(value)) fields[fieldKey(exercise.localId, field)] = 'Obligatorio'
         else if (!Number.isInteger(value) || value <= 0) fields[fieldKey(exercise.localId, field)] = 'Mayor que 0'
       }
-      for (const field of ['targetLoadKg', 'restSeconds'] as const) {
-        const value = toNumber(exercise[field])
-        if (Number.isNaN(value)) fields[fieldKey(exercise.localId, field)] = 'Obligatorio'
-        else if (value < 0) fields[fieldKey(exercise.localId, field)] = 'No puede ser negativo'
-      }
+      const rest = toNumber(exercise.restSeconds)
+      if (Number.isNaN(rest)) fields[fieldKey(exercise.localId, 'restSeconds')] = 'Obligatorio'
+      else if (rest < 0) fields[fieldKey(exercise.localId, 'restSeconds')] = 'No puede ser negativo'
     }
   }
   return { name: state.name.trim() ? undefined : 'Obligatorio', fields }
@@ -210,7 +207,6 @@ export function toSaveInput(state: RoutineEditorState): SaveRoutineInput {
         exerciseId: exercise.exerciseId,
         sets: toNumber(exercise.sets),
         reps: toNumber(exercise.reps),
-        targetLoadKg: toNumber(exercise.targetLoadKg),
         restSeconds: Math.trunc(toNumber(exercise.restSeconds)),
       })),
     })),

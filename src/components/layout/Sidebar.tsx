@@ -98,7 +98,7 @@ export function Sidebar({ roleLabel, sections, activeId, onNavigate, user, onSig
       <aside
         className={cn(
           'flex h-16 w-full shrink-0 flex-col border-b border-line-subtle bg-surface-card px-xl',
-          'lg:h-auto lg:w-[264px] lg:self-stretch lg:gap-md lg:border-r lg:border-b-0 lg:pt-2xl lg:pb-5',
+          'lg:h-screen lg:w-[264px] lg:self-start lg:gap-md lg:border-r lg:border-b-0 lg:pt-2xl lg:pb-5',
           className,
         )}
       >

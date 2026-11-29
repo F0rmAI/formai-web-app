@@ -18,6 +18,7 @@ const sections: SidebarSection[] = [
       { id: ROUTES.clients, label: 'Clientes', icon: 'group' },
       { id: ROUTES.exercises, label: 'Ejercicios', icon: 'exercise' },
       { id: ROUTES.routines, label: 'Rutinas', icon: 'event_note' },
+      { id: ROUTES.recognition, label: 'Reconocimiento', icon: 'document_scanner' },
     ],
   },
 ]

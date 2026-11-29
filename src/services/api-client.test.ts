@@ -6,7 +6,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiClient, markSessionEstablished, restoreSession, setUnauthorizedHandler } from './api-client'
+import {
+  ApiError,
+  apiClient,
+  markSessionEstablished,
+  restoreSession,
+  setUnauthorizedHandler,
+} from './api-client'
 import { API_URL } from './config'
 
 /** Builds a JSON response with the given status. */
@@ -79,11 +85,16 @@ describe('apiClient', () => {
       }),
     )
 
-    await expect(apiClient.get('/items')).rejects.toMatchObject({ status: 422, message: 'Invalid credentials' })
+    await expect(apiClient.get('/items')).rejects.toMatchObject({
+      status: 422,
+      message: 'Invalid credentials',
+    })
   })
 
   it('does not parse the plain-text body of a 500 response as JSON', async () => {
-    fetchMock.mockResolvedValue(new Response('Unexpected error', { status: 500, headers: { 'content-type': 'text/plain' } }))
+    fetchMock.mockResolvedValue(
+      new Response('Unexpected error', { status: 500, headers: { 'content-type': 'text/plain' } }),
+    )
 
     await expect(apiClient.get('/items')).rejects.toMatchObject({ status: 500, body: undefined })
   })
@@ -140,10 +151,14 @@ describe('apiClient', () => {
 
   it('shares one refresh between concurrent requests and session restoration', async () => {
     let finishRefresh!: (response: Response) => void
-    const pendingRefresh = new Promise<Response>((resolve) => { finishRefresh = resolve })
+    const pendingRefresh = new Promise<Response>((resolve) => {
+      finishRefresh = resolve
+    })
     fetchMock.mockImplementation(async (url) => {
       if (String(url).endsWith('/refresh')) return pendingRefresh
-      const itemCalls = fetchMock.mock.calls.filter(([calledUrl]) => String(calledUrl).endsWith('/items')).length
+      const itemCalls = fetchMock.mock.calls.filter(([calledUrl]) =>
+        String(calledUrl).endsWith('/items'),
+      ).length
       return itemCalls <= 2 ? jsonResponse({}, 403) : jsonResponse([{ id: '1' }])
     })
 
@@ -156,14 +171,18 @@ describe('apiClient', () => {
     finishRefresh(jsonResponse(user))
 
     await expect(Promise.all([first, second, restored])).resolves.toEqual([
-      [{ id: '1' }], [{ id: '1' }], user,
+      [{ id: '1' }],
+      [{ id: '1' }],
+      user,
     ])
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/refresh'))).toHaveLength(1)
   })
 
   it('retries a late forbidden response after another request already renewed the cookie', async () => {
     let finishLate!: (response: Response) => void
-    const lateResponse = new Promise<Response>((resolve) => { finishLate = resolve })
+    const lateResponse = new Promise<Response>((resolve) => {
+      finishLate = resolve
+    })
     let itemCalls = 0
     fetchMock.mockImplementation(async (url) => {
       if (String(url).endsWith('/refresh')) return jsonResponse(user)
@@ -190,7 +209,9 @@ describe('apiClient', () => {
   })
 
   it('handles a plain-text backend error without JSON parsing failure', async () => {
-    fetchMock.mockResolvedValue(new Response('Server error', { status: 500, headers: { 'content-type': 'text/plain' } }))
+    fetchMock.mockResolvedValue(
+      new Response('Server error', { status: 500, headers: { 'content-type': 'text/plain' } }),
+    )
 
     await expect(apiClient.get('/items')).rejects.toMatchObject({ status: 500, body: undefined })
   })
@@ -198,7 +219,31 @@ describe('apiClient', () => {
   it('does not renew the session for a request that skips the unauthorized handling', async () => {
     fetchMock.mockResolvedValue(jsonResponse({}, 401))
 
-    await expect(apiClient.post('/sign-in', {}, { skipUnauthorizedHandler: true })).rejects.toMatchObject({ status: 401 })
+    await expect(apiClient.post('/sign-in', {}, { skipUnauthorizedHandler: true })).rejects.toMatchObject({
+      status: 401,
+    })
     expect(fetchMock).toHaveBeenCalledOnce()
+  })
+})
+
+describe('multipart refresh', () => {
+  const user = { id: 'u1', email: 'trainer@example.test', roles: ['TRAINER'], status: 'ACTIVE' }
+  afterEach(() => vi.unstubAllGlobals())
+  it('reuses the same FormData after cookie refresh and never supplies a content type', async () => {
+    markSessionEstablished()
+    const body = new FormData()
+    body.append('photo', new File(['jpeg'], 'photo.jpg', { type: 'image/jpeg' }))
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockResolvedValueOnce(jsonResponse(user))
+      .mockResolvedValueOnce(jsonResponse({ id: 'm1' }, 201))
+    vi.stubGlobal('fetch', mock)
+    await expect(apiClient.postForm('/machines', body)).resolves.toEqual({ id: 'm1' })
+    expect(mock.mock.calls[0][1].body).toBe(body)
+    expect(mock.mock.calls[2][1].body).toBe(body)
+    expect(mock.mock.calls[2][1].credentials).toBe('include')
+    expect(mock.mock.calls[0][1].headers).not.toHaveProperty('Content-Type')
+    expect(mock.mock.calls[2][1].headers).not.toHaveProperty('Content-Type')
   })
 })

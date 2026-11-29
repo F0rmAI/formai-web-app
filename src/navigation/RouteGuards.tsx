@@ -24,5 +24,30 @@ export function RequireAuth() {
 export function GuestOnly() {
   const { isAuthenticated, isRestoring } = useAuth()
   if (isRestoring) return null
-  return isAuthenticated ? <Navigate to={ROUTES.clients} replace /> : <Outlet />
+  return isAuthenticated ? <RoleHome /> : <Outlet />
+}
+
+/** Redirects to the home for the account role; administrator takes precedence. */
+export function RoleHome() {
+  const { user, isRestoring } = useAuth()
+  if (isRestoring) return null
+  const home = !user
+    ? ROUTES.login
+    : user.roles.includes('ADMINISTRATOR')
+      ? ROUTES.machines
+      : user.roles.includes('TRAINER')
+        ? ROUTES.clients
+        : ROUTES.clientGate
+  return <Navigate to={home} replace />
+}
+
+/** Restricts the nested shell to administrators or trainers, with administrator precedence. */
+export function RequireRole({
+  administrator = false,
+}: {
+  /** Whether the admin shell is required. @defaultValue false */ administrator?: boolean
+}) {
+  const { user } = useAuth()
+  const isAdmin = user?.roles.includes('ADMINISTRATOR') ?? false
+  return isAdmin === administrator && (isAdmin || user?.roles.includes('TRAINER')) ? <Outlet /> : <RoleHome />
 }

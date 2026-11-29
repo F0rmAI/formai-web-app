@@ -27,8 +27,8 @@ export interface PrescribedExercise {
   sets: number
   /** Repetitions per set, greater than `0`. */
   reps: number
-  /** Target load in kilograms. */
-  targetLoadKg: number
+  /** Linked machine, when present in the catalog. */
+  machineId?: string | null
   /** Rest between sets, in seconds. */
   restSeconds: number
 }
@@ -90,7 +90,7 @@ export interface SaveRoutineInput {
     /** Name of the session. */
     label: string
     /** Exercises prescribed, in order. */
-    exercises: Omit<PrescribedExercise, 'exerciseName'>[]
+    exercises: Omit<PrescribedExercise, 'exerciseName' | 'machineId'>[]
   }[]
 }
 
@@ -104,6 +104,28 @@ export interface AssignRoutineInput {
   startDate: string
   /** Days on which the client trains, in backend weekday notation. */
   trainingDays: TrainingDay[]
+  /** Optional message of the trainer for every client listed, up to 500 characters. */
+  note?: string
+  /** Per-client loads; omitted clients and exercises use free load. */
+  loads?: ClientAssignmentLoads[]
+}
+
+/** Target load assigned to one exercise in one session. */
+export interface AssignmentLoad {
+  /** Order of the session, starting at 1. */
+  sessionOrder: number
+  /** Identifier of the exercise within the session. */
+  exerciseId: string
+  /** Nonnegative load in kilograms; omit the entry for free load. */
+  targetLoadKg: number
+}
+
+/** Loads assigned to one of the selected clients. */
+export interface ClientAssignmentLoads {
+  /** Identifier of a selected client. */
+  clientId: string
+  /** Assigned loads; omitted exercises use free load. */
+  loads: AssignmentLoad[]
 }
 
 /** Weekday values accepted by routine assignments. */
@@ -125,8 +147,6 @@ export interface EditorExercise {
   sets: string
   /** Text of the repetitions field. */
   reps: string
-  /** Text of the load field, in kilograms. */
-  targetLoadKg: string
   /** Text of the rest field, in seconds. */
   restSeconds: string
 }
